@@ -1,0 +1,15 @@
+{
+  "port": 6741,
+  "allow-host-cheat": true,
+  "max-players": 8,
+  "gamemode": "creative",
+  "motd": "lhz - PX",
+  "allow-everyone-cheat": false,
+  "enforce-whitelist": false,
+  "enable-upnp": true,
+  "online-mode": true,
+  "enable-uuid-fixer": false,
+  "pvp": true,
+  "get-public-ip": true,
+  "remove-player-reporting": false
+}

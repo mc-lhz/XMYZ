@@ -1,0 +1,59 @@
+{
+  "stats": {
+    "minecraft:killed": {
+      "minecraft:slime": 1
+    },
+    "minecraft:custom": {
+      "minecraft:time_since_rest": 39297,
+      "minecraft:walk_one_cm": 15689,
+      "minecraft:leave_game": 5,
+      "minecraft:mob_kills": 1,
+      "minecraft:walk_under_water_one_cm": 1014,
+      "minecraft:damage_dealt": 75,
+      "minecraft:play_time": 50915,
+      "minecraft:open_shulker_box": 2,
+      "minecraft:jump": 79,
+      "minecraft:time_since_death": 50915,
+      "minecraft:drop": 4,
+      "minecraft:sprint_one_cm": 14391,
+      "minecraft:sleep_in_bed": 1,
+      "minecraft:total_world_time": 50915,
+      "minecraft:fly_one_cm": 467387,
+      "minecraft:walk_on_water_one_cm": 2135,
+      "minecraft:sneak_time": 493
+    },
+    "minecraft:picked_up": {
+      "minecraft:light_gray_carpet": 4,
+      "minecraft:yellow_shulker_box": 1,
+      "minecraft:white_carpet": 433,
+      "minecraft:gunpowder": 2,
+      "minecraft:cyan_terracotta": 1,
+      "minecraft:rotten_flesh": 8
+    },
+    "minecraft:dropped": {
+      "minecraft:light_gray_carpet": 1,
+      "minecraft:zombie_spawn_egg": 1,
+      "minecraft:cyan_terracotta": 1,
+      "minecraft:yellow_shulker_box": 1
+    },
+    "minecraft:used": {
+      "minecraft:grass_block": 7,
+      "minecraft:yellow_shulker_box": 2,
+      "minecraft:stripped_mangrove_wood": 90,
+      "minecraft:orange_bed": 4,
+      "minecraft:clay": 9,
+      "minecraft:polished_tuff_stairs": 11,
+      "minecraft:light_blue_terracotta": 1,
+      "minecraft:polished_tuff_slab": 33,
+      "minecraft:waxed_copper_chain": 4,
+      "minecraft:cherry_sign": 8,
+      "minecraft:cyan_terracotta": 36,
+      "minecraft:water_bucket": 25,
+      "minecraft:zombie_spawn_egg": 24,
+      "minecraft:moss_block": 3,
+      "minecraft:green_wool": 2,
+      "minecraft:lime_wool": 10
+    }
+  },
+  "DataVersion": 4671
+}

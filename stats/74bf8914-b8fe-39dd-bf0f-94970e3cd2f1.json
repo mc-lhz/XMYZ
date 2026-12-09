@@ -1,0 +1,25 @@
+{
+  "stats": {
+    "minecraft:custom": {
+      "minecraft:time_since_rest": 23124,
+      "minecraft:total_world_time": 23124,
+      "minecraft:leave_game": 3,
+      "minecraft:fly_one_cm": 55689,
+      "minecraft:mob_kills": 7,
+      "minecraft:play_time": 23124,
+      "minecraft:damage_dealt": 1394,
+      "minecraft:jump": 19,
+      "minecraft:time_since_death": 23124
+    },
+    "minecraft:killed": {
+      "minecraft:zombie": 3,
+      "minecraft:slime": 2,
+      "minecraft:skeleton": 1,
+      "minecraft:creeper": 1
+    },
+    "minecraft:used": {
+      "minecraft:diamond_sword": 30
+    }
+  },
+  "DataVersion": 4671
+}

@@ -1,0 +1,29 @@
+{
+  "stats": {
+    "minecraft:killed": {
+      "minecraft:chicken": 1
+    },
+    "minecraft:custom": {
+      "minecraft:time_since_rest": 16653,
+      "minecraft:walk_one_cm": 7088,
+      "minecraft:leave_game": 3,
+      "minecraft:mob_kills": 1,
+      "minecraft:play_time": 16653,
+      "minecraft:damage_dealt": 65,
+      "minecraft:jump": 77,
+      "minecraft:time_since_death": 16653,
+      "minecraft:sprint_one_cm": 15075,
+      "minecraft:open_chest": 1,
+      "minecraft:total_world_time": 16653,
+      "minecraft:fly_one_cm": 357612,
+      "minecraft:crouch_one_cm": 440,
+      "minecraft:sneak_time": 192
+    },
+    "minecraft:used": {
+      "minecraft:lava_bucket": 50,
+      "minecraft:yellow_stained_glass": 3,
+      "minecraft:stripped_jungle_log": 1
+    }
+  },
+  "DataVersion": 4671
+}

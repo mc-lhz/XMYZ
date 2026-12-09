@@ -1,0 +1,93 @@
+{
+  "stats": {
+    "minecraft:killed": {
+      "minecraft:cow": 3,
+      "minecraft:giant": 1,
+      "minecraft:player": 6
+    },
+    "minecraft:custom": {
+      "minecraft:damage_resisted": 75031,
+      "minecraft:time_since_rest": 8449,
+      "minecraft:walk_one_cm": 332893,
+      "minecraft:leave_game": 7,
+      "minecraft:mob_kills": 5,
+      "minecraft:damage_taken": 1400,
+      "minecraft:play_time": 183766,
+      "minecraft:damage_dealt": 6866,
+      "minecraft:jump": 1971,
+      "minecraft:time_since_death": 8422,
+      "minecraft:aviate_one_cm": 462073,
+      "minecraft:drop": 15,
+      "minecraft:open_barrel": 1,
+      "minecraft:sprint_one_cm": 250639,
+      "minecraft:fall_one_cm": 293597,
+      "minecraft:total_world_time": 183766,
+      "minecraft:fly_one_cm": 3326831,
+      "minecraft:interact_with_anvil": 1,
+      "minecraft:crouch_one_cm": 10297,
+      "minecraft:sneak_time": 3697,
+      "minecraft:deaths": 5,
+      "minecraft:player_kills": 6
+    },
+    "minecraft:dropped": {
+      "minecraft:splash_potion": 1,
+      "minecraft:netherite_boots": 2,
+      "minecraft:wind_charge": 1,
+      "minecraft:netherite_helmet": 1,
+      "minecraft:red_banner": 1,
+      "minecraft:netherite_leggings": 1,
+      "minecraft:crossbow": 1,
+      "minecraft:debug_stick": 1,
+      "minecraft:netherite_chestplate": 1,
+      "minecraft:wooden_spear": 5
+    },
+    "minecraft:used": {
+      "minecraft:grass_block": 2,
+      "minecraft:dark_prismarine": 8,
+      "minecraft:polished_deepslate": 117,
+      "minecraft:white_banner": 8,
+      "minecraft:quartz_bricks": 2,
+      "minecraft:red_banner": 17,
+      "minecraft:firework_rocket": 207,
+      "minecraft:elytra": 176,
+      "minecraft:green_terracotta": 994,
+      "minecraft:anvil": 1,
+      "minecraft:crossbow": 2933,
+      "minecraft:command_block": 3,
+      "minecraft:dirt": 2,
+      "minecraft:wind_charge": 311,
+      "minecraft:stone_button": 1,
+      "minecraft:wooden_spear": 264,
+      "minecraft:debug_stick": 88,
+      "minecraft:spruce_door": 5,
+      "minecraft:mace": 77,
+      "minecraft:spruce_slab": 3,
+      "minecraft:polished_andesite": 1,
+      "minecraft:smooth_quartz_stairs": 1,
+      "minecraft:splash_potion": 2251,
+      "minecraft:netherite_chestplate": 175,
+      "minecraft:spruce_trapdoor": 5,
+      "minecraft:moss_block": 3,
+      "minecraft:green_concrete_powder": 1,
+      "minecraft:egg": 1,
+      "minecraft:quartz_stairs": 1,
+      "minecraft:bedrock": 31
+    },
+    "minecraft:mined": {
+      "minecraft:grass_block": 4,
+      "minecraft:moss_block": 1
+    },
+    "minecraft:picked_up": {
+      "minecraft:egg": 1,
+      "minecraft:red_banner": 1,
+      "minecraft:dirt": 2,
+      "minecraft:splash_potion": 1,
+      "minecraft:spruce_door": 1,
+      "minecraft:leather": 4,
+      "minecraft:netherite_boots": 2,
+      "minecraft:beef": 5,
+      "minecraft:wooden_spear": 2
+    }
+  },
+  "DataVersion": 4671
+}
