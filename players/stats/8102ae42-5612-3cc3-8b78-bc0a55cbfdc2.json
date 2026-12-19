@@ -1,0 +1,38 @@
+{
+  "stats": {
+    "minecraft:used": {
+      "minecraft:elytra": 1,
+      "minecraft:polished_andesite": 52,
+      "minecraft:white_concrete": 2,
+      "minecraft:item_frame": 1,
+      "minecraft:cow_spawn_egg": 29,
+      "minecraft:birch_sign": 2,
+      "minecraft:firework_rocket": 1517
+    },
+    "minecraft:dropped": {
+      "minecraft:leather": 2
+    },
+    "minecraft:custom": {
+      "minecraft:time_since_rest": 238424,
+      "minecraft:walk_one_cm": 27842,
+      "minecraft:leave_game": 10,
+      "minecraft:play_time": 238424,
+      "minecraft:jump": 455,
+      "minecraft:time_since_death": 238371,
+      "minecraft:aviate_one_cm": 2676227,
+      "minecraft:drop": 2,
+      "minecraft:bell_ring": 11,
+      "minecraft:open_barrel": 2,
+      "minecraft:sprint_one_cm": 37638,
+      "minecraft:open_chest": 3,
+      "minecraft:total_world_time": 238424,
+      "minecraft:fly_one_cm": 1546303,
+      "minecraft:crouch_one_cm": 6796,
+      "minecraft:sneak_time": 6946
+    },
+    "minecraft:picked_up": {
+      "minecraft:leather": 2
+    }
+  },
+  "DataVersion": 5023
+}

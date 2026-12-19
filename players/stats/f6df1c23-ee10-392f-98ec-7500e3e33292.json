@@ -1,0 +1,43 @@
+{
+  "stats": {
+    "minecraft:used": {
+      "minecraft:acacia_trapdoor": 2,
+      "minecraft:packed_ice": 3,
+      "minecraft:painting": 65,
+      "minecraft:grass_block": 1,
+      "minecraft:white_concrete": 4,
+      "minecraft:stone_button": 1,
+      "minecraft:iron_block": 7,
+      "minecraft:quartz_bricks": 3,
+      "minecraft:stone": 1,
+      "minecraft:polished_andesite": 27,
+      "minecraft:mangrove_door": 1,
+      "minecraft:bamboo_sign": 1,
+      "minecraft:glass_pane": 18
+    },
+    "minecraft:custom": {
+      "minecraft:time_since_rest": 50619,
+      "minecraft:walk_one_cm": 148754,
+      "minecraft:leave_game": 11,
+      "minecraft:play_time": 149675,
+      "minecraft:open_shulker_box": 6,
+      "minecraft:jump": 716,
+      "minecraft:time_since_death": 149675,
+      "minecraft:open_barrel": 2,
+      "minecraft:sprint_one_cm": 105047,
+      "minecraft:open_chest": 5,
+      "minecraft:sleep_in_bed": 1,
+      "minecraft:total_world_time": 149675,
+      "minecraft:fly_one_cm": 3224579,
+      "minecraft:crouch_one_cm": 1209,
+      "minecraft:sneak_time": 4447,
+      "minecraft:climb_one_cm": 638
+    },
+    "minecraft:picked_up": {
+      "minecraft:stone_button": 1,
+      "minecraft:white_carpet": 13,
+      "minecraft:mangrove_door": 2
+    }
+  },
+  "DataVersion": 5023
+}

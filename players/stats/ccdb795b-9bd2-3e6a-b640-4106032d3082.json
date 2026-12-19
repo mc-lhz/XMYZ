@@ -1,0 +1,88 @@
+{
+  "stats": {
+    "minecraft:used": {
+      "minecraft:diamond_block": 33,
+      "minecraft:grass_block": 328,
+      "minecraft:netherite_sword": 21,
+      "minecraft:respawn_anchor": 156,
+      "minecraft:end_crystal": 166,
+      "minecraft:red_concrete": 30,
+      "minecraft:sculk_catalyst": 1,
+      "minecraft:repeating_command_block": 4,
+      "minecraft:glass": 559,
+      "minecraft:bamboo_sign": 16,
+      "minecraft:anvil": 1,
+      "minecraft:glowstone": 54,
+      "minecraft:command_block": 4,
+      "minecraft:lime_wool": 1,
+      "minecraft:polar_bear_spawn_egg": 1,
+      "minecraft:obsidian": 49,
+      "minecraft:lever": 3,
+      "minecraft:white_concrete": 194,
+      "minecraft:stone_button": 4,
+      "minecraft:pale_oak_planks": 7,
+      "minecraft:golden_apple": 6,
+      "minecraft:barrier": 6,
+      "minecraft:white_carpet": 1,
+      "minecraft:enchanted_golden_apple": 27,
+      "minecraft:totem_of_undying": 13,
+      "minecraft:moss_block": 13,
+      "minecraft:green_wool": 214,
+      "minecraft:white_bed": 2,
+      "minecraft:ender_pearl": 38,
+      "minecraft:armor_stand": 2
+    },
+    "minecraft:mined": {
+      "minecraft:fire": 2
+    },
+    "minecraft:dropped": {
+      "minecraft:ender_pearl": 6
+    },
+    "minecraft:broken": {
+      "minecraft:netherite_helmet": 1
+    },
+    "minecraft:custom": {
+      "minecraft:damage_resisted": 1407,
+      "minecraft:time_since_rest": 8677,
+      "minecraft:walk_one_cm": 56349,
+      "minecraft:leave_game": 6,
+      "minecraft:mob_kills": 13,
+      "minecraft:damage_taken": 3039,
+      "minecraft:play_time": 140352,
+      "minecraft:damage_dealt": 1150,
+      "minecraft:damage_absorbed": 1980,
+      "minecraft:jump": 452,
+      "minecraft:time_since_death": 15434,
+      "minecraft:damage_dealt_absorbed": 4222,
+      "minecraft:drop": 1,
+      "minecraft:sprint_one_cm": 85212,
+      "minecraft:sleep_in_bed": 2,
+      "minecraft:fall_one_cm": 4487,
+      "minecraft:total_world_time": 140352,
+      "minecraft:fly_one_cm": 3611041,
+      "minecraft:interact_with_anvil": 2,
+      "minecraft:crouch_one_cm": 179,
+      "minecraft:sneak_time": 7645,
+      "minecraft:deaths": 3,
+      "minecraft:damage_dealt_resisted": 10292
+    },
+    "minecraft:killed": {
+      "minecraft:warden": 9
+    },
+    "minecraft:killed_by": {
+      "minecraft:pillager": 2
+    },
+    "minecraft:picked_up": {
+      "minecraft:lodestone": 2,
+      "minecraft:gray_carpet": 2,
+      "minecraft:dirt": 627,
+      "minecraft:light_gray_carpet": 1,
+      "minecraft:glowstone_dust": 10,
+      "minecraft:sculk_catalyst": 11,
+      "minecraft:diamond": 1,
+      "minecraft:mud": 2,
+      "minecraft:barrier": 5
+    }
+  },
+  "DataVersion": 5023
+}
