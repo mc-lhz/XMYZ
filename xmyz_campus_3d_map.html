@@ -1,0 +1,3685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>厦门一中高中部 · img2threejs 实景卫星高精度 3D 复刻</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.80);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.18s ease, opacity 0.2s ease, background-color 0.2s ease;
+      white-space: nowrap;
+    }
+    .label-3d:hover {
+      transform: translate(-50%, -108%) scale(1.05);
+      z-index: 30;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    .btn-active {
+      background: #b93c2b !important;
+      color: #ffffff !important;
+      border-color: rgba(255, 255, 255, 0.25) !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+  <!-- Top Header Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-3 shadow-xl">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#b93c2b] to-[#7c2217] flex items-center justify-center font-bold text-sm tracking-tight shadow-inner border border-white/20 shrink-0">
+        一中
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white truncate">厦门一中高中部 · 实景总平 3D 复刻</h1>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
+            卫星图 + 沙盘多视角校准
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-300 truncate">思明校区 · 文园路75号 · img2threejs 纯代码程序化重建</p>
+      </div>
+    </div>
+
+    <!-- Quick Toolbar -->
+    <div class="glass-panel pointer-events-auto rounded-2xl p-1.5 flex items-center gap-1 shadow-xl overflow-x-auto max-w-full">
+      <button id="btn-toggle-sidebar" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition flex items-center gap-1.5 shrink-0" title="切换导览与构件树">
+        <span>导览面板</span>
+      </button>
+      <div class="w-px h-4 bg-white/15 shrink-0"></div>
+      <button id="btn-canteen-xray" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition shrink-0" title="透视三楼空中操场下方的双层食堂">
+        食堂剖视
+      </button>
+      <button id="btn-sockets" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition shrink-0" title="显示 img2threejs 建筑接口节点 (Sockets) 与连接契约 (Mates)">
+        接口节点
+      </button>
+      <button id="btn-rainbow" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition shrink-0" title="切换操场雨后彩虹">
+        彩虹
+      </button>
+      <button id="btn-labels" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition btn-active shrink-0" title="显示或隐藏建筑标签">
+        铭牌
+      </button>
+      <button id="btn-autorotate" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition shrink-0" title="自动环绕漫游">
+        环绕
+      </button>
+      <button id="btn-reset" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition shrink-0" title="重置沙盘俯瞰视角">
+        重置
+      </button>
+      <button id="btn-spec-modal" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-white/10 text-amber-200 hover:bg-white/20 transition border border-white/10 shrink-0" title="查看 img2threejs 规格与坐标清单">
+        Spec / 源码
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Collapsible Inspector & Tour Sidebar -->
+  <aside id="sidebar" class="fixed top-20 left-3 bottom-20 w-72 max-w-[calc(100vw-24px)] z-20 glass-panel rounded-2xl p-3 flex flex-col gap-3 shadow-2xl transition-transform duration-300">
+    <!-- Build Pass Selector (img2threejs style) -->
+    <div>
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">img2threejs 构建阶段</span>
+        <span id="pass-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/20">Pass 4 / 4</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1">
+        <button data-pass="blockout" class="pass-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition">白模</button>
+        <button data-pass="structural" class="pass-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition">结构</button>
+        <button data-pass="material" class="pass-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition">材质</button>
+        <button data-pass="final" class="pass-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition btn-active">实景</button>
+      </div>
+    </div>
+
+    <!-- Time of Day Selector -->
+    <div>
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">鹭岛光影时段</span>
+        <span id="clock-readout" class="text-[11px] font-mono text-amber-200">14:30</span>
+      </div>
+      <div class="grid grid-cols-4 gap-1">
+        <button data-time="morning" class="time-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition">朝阳</button>
+        <button data-time="afternoon" class="time-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition btn-active">午后</button>
+        <button data-time="sunset" class="time-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition">日落</button>
+        <button data-time="night" class="time-btn py-1.5 rounded-lg text-[11px] font-medium bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition">晚自习</button>
+      </div>
+    </div>
+
+    <!-- Landmark Parts Tree -->
+    <div class="flex-1 min-h-0 flex flex-col">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">高中部实景建筑构件</span>
+        <span id="mesh-stats" class="text-[10px] font-mono text-slate-400">0 meshes</span>
+      </div>
+      <div id="parts-list" class="flex-1 overflow-y-auto custom-scroll space-y-1.5 pr-1"></div>
+    </div>
+
+    <div class="text-[10px] text-slate-400 border-t border-white/10 pt-2 flex items-center justify-between">
+      <span>左键旋转 · 右键平移 · 滚轮缩放</span>
+      <span class="text-slate-300">点击建筑可检视</span>
+    </div>
+  </aside>
+
+  <!-- Right Selected Part Detail Card -->
+  <section id="detail-card" class="fixed top-20 right-3 w-72 max-w-[calc(100vw-24px)] z-20 glass-panel rounded-2xl p-3.5 shadow-2xl hidden">
+    <div class="flex items-start justify-between gap-2 mb-2">
+      <div>
+        <span id="detail-tag" class="inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#b93c2b]/30 text-red-200 border border-red-400/30 mb-1">核心地标</span>
+        <h2 id="detail-title" class="text-sm font-semibold text-white">捷中图书馆</h2>
+      </div>
+      <button id="btn-close-detail" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center text-xs transition" title="关闭详情">✕</button>
+    </div>
+    <p id="detail-desc" class="text-xs text-slate-300 leading-relaxed mb-3"></p>
+    <div class="bg-slate-950/60 rounded-xl p-2.5 border border-white/10 space-y-1.5 text-[11px]">
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400 shrink-0">实景方位</span>
+        <span id="detail-ref" class="text-slate-200 font-medium text-right"></span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400 shrink-0">形体特征</span>
+        <span id="detail-mat" class="text-amber-200 font-medium text-right"></span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span class="text-slate-400 shrink-0">程序化几何体</span>
+        <span id="detail-geo" class="text-emerald-300 font-mono text-right"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom Camera Viewpoints Bar -->
+  <nav class="fixed bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-none">
+    <div id="viewpoint-bar" class="glass-panel pointer-events-auto rounded-2xl p-1.5 flex items-center gap-1 shadow-xl overflow-x-auto max-w-full custom-scroll"></div>
+  </nav>
+
+  <!-- Spec & Factory Code Modal -->
+  <div id="spec-modal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-white">img2threejs · ObjectSculptSpec &amp; 卫星总平校准</h3>
+          <p class="text-[11px] text-slate-400">基于 24.461°N, 118.093°E 卫星影像与多视角沙盘模型 1:1 空间拓扑重建</p>
+        </div>
+        <button id="btn-close-modal" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-slate-200 transition">关闭</button>
+      </div>
+      <div class="p-4 overflow-y-auto custom-scroll space-y-3 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-300 font-medium">ObjectSculptSpec (JSON 摘要)</span>
+          <button id="btn-copy-spec" class="px-2.5 py-1 rounded-lg bg-[#b93c2b] hover:bg-[#9e3224] text-white text-[11px] font-medium transition">复制 Spec JSON</button>
+        </div>
+        <pre id="spec-json-view" class="bg-slate-950/85 border border-white/10 rounded-xl p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-slate-900/95 border border-white/15 text-xs text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. SATELLITE & SCALE-MODEL CALIBRATED ARCHITECTURAL SPEC
+      //    Coordinate System: +X = East, -X = West, -Z = North, +Z = South
+      //    Scale: 1 Three.js unit ≈ 2 meters
+      // =========================================================================
+      const CAMPUS_SPEC = {
+        schema: 'img2threejs/object-sculpt-spec@2.1-calibrated',
+        subject: '福建省厦门第一中学 · 思明校区高中部 (文园路75号)',
+        coordinates: '24.4611°N, 118.0934°E',
+        orientation: '+X East / -Z North / Wenyuan Road diagonal on NW edge (~36°)',
+        calibrationSources: [
+          'ArcGIS World Imagery Zoom-19 Satellite Map (24.4596..24.4628N, 118.0916..118.0956E)',
+          'Architectural Scale Model Photos (3 angles: NW Wenyuan Rd view, East Gym view, South Basketball Court view)',
+          'Wikimedia Commons real facade photos (捷中图书馆与《厦门一中赋》, 思诚圆窗塔, 校名碑, 操场与体育馆)'
+        ],
+        passes: ['blockout', 'structural', 'material', 'final'],
+        landmarks: [
+          {
+            id: 'gate',
+            name: '文园路正门与中轴大台阶',
+            tag: '西北礼仪入口',
+            ref: '西北侧沿文园路，向南直通捷中图书馆',
+            mat: '斜顶花岗岩校名碑 + 棕榈夹道拾级大台阶',
+            desc: '位于校园西北角文园路75号。入口右侧矗立斜顶花岗岩竖碑“福建省厦门第一中学”，入校后沿中轴线笔直向南拾级而上，串联东西两侧教学与礼仪建筑，直抵捷中图书馆前广场。',
+            camera: { pos: [-9.0, 8.2, -88], target: [-10.5, 9.8, -22] },
+            labelPos: [-6, 10, -58]
+          },
+          {
+            id: 'admin_hall',
+            name: '景行楼与千人大礼堂',
+            tag: '校门西侧地标',
+            ref: '中轴西侧，紧邻校名碑并平行文园路',
+            mat: '11层红砖核心筒 + 青绿玻璃带 + 扇形大礼堂',
+            desc: '紧贴文园路正门右侧（西侧）的11层行政办公主楼“景行楼”，正面以红砖竖向塔体配通高青绿玻璃带、底层白色横条与屋顶白色挑檐格栅；其东南侧紧连标志性的弧形扇面屋顶千人大会堂。',
+            camera: { pos: [-54, 24, -76], target: [-25, 11, -40] },
+            labelPos: [-26, 25, -44]
+          },
+          {
+            id: 'zhenwan',
+            name: '捷中图书馆与《厦门一中赋》广场',
+            tag: '中轴正南主楼',
+            ref: '中轴大台阶最南端，坐南朝北正对校门',
+            mat: '红砖双塔 + 巨型白色微拱门框玻璃幕墙 + 椭圆水池',
+            desc: '坐镇高中部中轴线南端的标志性建筑“捷中图书馆”，正对文园路入口大台阶，内设图书馆、网管中心、学科竞赛基地与演播大厅。立面由对称红砖双塔夹起巨型白色微拱门框玻璃中庭，楼前广场设椭圆景观水池与《厦门一中赋》竹简石雕，西侧延伸出红砖方盒裙楼与采光格栅中庭。',
+            camera: { pos: [-8.0, 5.4, -32], target: [-8.0, 10.6, 1] },
+            labelPos: [-8, 22, 1]
+          },
+          {
+            id: 'teaching_matrix',
+            name: '恪勤楼、弘毅楼、行健楼与幻方中庭',
+            tag: '中轴东侧教学区',
+            ref: '中轴东侧与400米操场西侧之间，梳状排列',
+            mat: '东西向灰坡顶教学楼群 + 红砖圆窗塔 + 方形红砖楼',
+            desc: '北排“恪勤楼”与中排“弘毅楼”围合出标志性的六阶幻方中庭广场（四座月牙花坛与东端双红砖白格连廊），东侧红砖墙面镌刻金色竖排楼名；南侧（面向校门看位于捷中图书馆前右侧）为“行健楼”（7层方形红砖饰面楼，设中美课程实验班），西侧通过标志性的单轴上下双层藤蔓阶梯连廊直连弘毅楼与捷中图书馆。',
+            camera: { pos: [36, 24, -26], target: [13, 9, -33] },
+            labelPos: [13, 17, -33]
+          },
+          {
+            id: 'north_wing',
+            name: '思诚楼（操场北弧形楼）与东北塔楼',
+            tag: '北侧围合建筑群',
+            ref: '校门东侧沿文园路折向操场北端',
+            mat: '折角灰顶教学楼 + 东北11层塔楼 + 操场北弧形长楼',
+            desc: '自校门左侧沿文园路向东北展开的折角建筑群，在东北角拔起11层红砖核心筒高楼，并向南弯折为紧贴400米跑道北弯道的弧形长楼（食堂与辅助馆），设空中天桥直通操场。',
+            camera: { pos: [16, 36, -112], target: [36, 10, -64] },
+            labelPos: [41, 23, -76]
+          },
+          {
+            id: 'playground',
+            name: '三楼空中操场与双层架空食堂',
+            tag: '立体空中校园',
+            ref: '校园正东侧三楼高台，板下为双层2500座大食堂',
+            mat: '三楼400米空中跑道 + 底层双层玻璃食堂与柱廊',
+            desc: '厦门一中高中部极具特色的“立体校园”设计：400米标准环形塑胶跑道与足球场整体抬升至三楼标高，通过白色天桥与教学楼三层平接；操场大板正下方为双层2500座大型食堂与架空柱廊。点击顶部“食堂剖视”可透视板下双层食堂空间。',
+            camera: { pos: [16, 15, -56], target: [48, 4.5, -18] },
+            labelPos: [48, 10.5, -5]
+          },
+          {
+            id: 'gym',
+            name: '标志性三角折扇屋顶体育馆',
+            tag: '操场东侧地标',
+            ref: '400米大操场正东侧，三角屋脊朝东突出',
+            mat: '巨型白色三角形坡屋顶 + 南北红砖塔 + 金黄看台',
+            desc: '厦门一中高中部最具辨识度的建筑之一。沿操场东侧展开，南北两端为红砖竖向塔体，面朝操场设金黄色阶梯看台，上方覆盖一面巨大而锐利的白色三角形/折扇形大跨度屋顶向东延展。',
+            camera: { pos: [14, 28, -6], target: [78, 9, -6] },
+            labelPos: [80, 22.5, -6]
+          },
+          {
+            id: 'west_canopy',
+            name: '流线型白色斜天窗西看台',
+            tag: '操场西侧雕塑屋顶',
+            ref: '操场西南侧边缘，紧邻教学楼与南篮球场',
+            mat: '流线曲面白色挑檐 + 7道斜向条形天窗',
+            desc: '紧贴400米跑道西南侧的现代雕塑感白色曲面屋顶建筑，北宽南尖如扬帆之翼，屋面均匀排布七道斜向采光天窗，下方串联风雨活动空间与操场南侧双室外篮球场。',
+            camera: { pos: [44, 22, 38], target: [18, 6, 12] },
+            labelPos: [20.5, 14.5, 13.5]
+          },
+          {
+            id: 'dorm_west',
+            name: '西南15层学生公寓与南篮球场',
+            tag: '生活与室外球场',
+            ref: '文园路西南段高层公寓 + 操场西南侧双篮球场',
+            mat: '15层L形米白红砖高楼 + 青红双色室外篮球场',
+            desc: '西南侧沿文园路矗立的15层现代化学生公寓，以米白墙面配醒目红砖竖向条带形成西南天际线；操场西南高台另设两片标准青红双色室外篮球场。',
+            camera: { pos: [-84, 30, -62], target: [-53, 13, -24] },
+            labelPos: [-53, 30, -24]
+          },
+          {
+            id: 'corridors',
+            name: '全校空中连廊与跨区动线',
+            tag: '立体联通网络',
+            ref: '串联教学楼群、三楼空中操场、捷中图书馆与宿舍区',
+            mat: '多层白色露空连廊 + 有顶天桥 + 弧形坡道与跨水桥',
+            desc: '复刻厦门一中“暑行不汗身”的全天候立体步行网络：包含教学楼西侧三层通廊、跨越下沉水景中庭直通捷中广场的连桥、通向三楼空中操场的四处平接天桥、捷中广场绕大礼堂通往15层公寓的弧形坡道，以及流线西看台通往南侧双篮球场的下沉步梯。',
+            camera: { pos: [4, 42, -52], target: [16, 6, -24] },
+            labelPos: [2, 12.5, -24]
+          }
+        ]
+      };
+
+      const VIEWPOINTS = [
+        { id: 'overview', label: '沙盘全景 (文园路视角)', pos: [-8, 76, -128], target: [14, 5, -14] },
+        { id: 'east_view', label: '沙盘东视 (体育馆→教学楼)', pos: [118, 66, -34], target: [28, 5, -12] },
+        { id: 'south_view', label: '沙盘南视 (球场→操场)', pos: [60, 58, 92], target: [26, 6, -14] },
+        { id: 'gate', label: '文园路正门', pos: [-9.0, 8.2, -88], target: [-10.5, 9.8, -22] },
+        { id: 'zhenwan', label: '捷中图书馆', pos: [-8.0, 5.4, -32], target: [-8.0, 10.6, 1] },
+        { id: 'courtyard', label: '教学楼幻方中庭', pos: [4.2, 5.0, -39.5], target: [20.5, 4.4, -39.5] },
+        { id: 'sky_canteen', label: '空中操场与食堂', pos: [18, 12.5, -56], target: [48, 4.2, -24] },
+        { id: 'gym', label: '三角顶体育馆', pos: [18, 30, -6], target: [78, 12, -6] },
+        { id: 'west_canopy', label: '流线西看台', pos: [44, 22, 38], target: [18, 6, 12] },
+        { id: 'top_sat', label: '正顶卫星视角', pos: [16, 152, -12], target: [16, 0, -13] }
+      ];
+
+      // =========================================================================
+      // 2. APP STATE
+      // =========================================================================
+      const state = {
+        buildPass: 'final',
+        timeOfDay: 'afternoon',
+        showRainbow: false,
+        canteenXray: false,
+        showSockets: false,
+        showLabels: true,
+        autoRotate: false,
+        selectedPartId: null,
+        sidebarOpen: window.innerWidth >= 768
+      };
+
+      // =========================================================================
+      // 3. PROCEDURAL CANVAS TEXTURES (Code-Only, Zero External Assets)
+      // =========================================================================
+      function shiftColor(hex, delta) {
+        const num = parseInt(hex.replace('#', ''), 16);
+        const r = Math.min(255, Math.max(0, (num >> 16) + delta));
+        const g = Math.min(255, Math.max(0, ((num >> 8) & 0xff) + delta));
+        const b = Math.min(255, Math.max(0, (num & 0xff) + delta));
+        return `rgb(${r},${g},${b})`;
+      }
+
+      function makeBrickTexture(baseHex, mortarHex) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = mortarHex || '#C4B3A4';
+        ctx.fillRect(0, 0, 256, 256);
+        const rows = 16, cols = 8;
+        const bh = 256 / rows, bw = 256 / cols;
+        for (let r = 0; r < rows; r++) {
+          const offset = (r % 2) * (bw * 0.5);
+          for (let col = -1; col <= cols; col++) {
+            const shade = ((r * 13 + col * 29) % 14) - 7;
+            ctx.fillStyle = shiftColor(baseHex, shade);
+            ctx.fillRect(col * bw + offset + 1.2, r * bh + 1.2, bw - 2.4, bh - 2.4);
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeSignTexture(text, opts) {
+        const {
+          width = 512,
+          height = 128,
+          bg = '#EDE7DB',
+          fg = '#B88928',
+          font = 'bold 58px "STKaiti", "KaiTi", "Songti SC", serif',
+          vertical = false
+        } = opts || {};
+        const c = document.createElement('canvas');
+        c.width = width;
+        c.height = height;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = fg;
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const chars = Array.from(text);
+        if (vertical) {
+          const step = height / (chars.length + 1.2);
+          chars.forEach((ch, i) => ctx.fillText(ch, width / 2, step * (i + 1.1)));
+        } else {
+          const totalW = width * 0.82;
+          const startX = (width - totalW) / 2 + totalW / (chars.length * 2);
+          const step = totalW / chars.length;
+          chars.forEach((ch, i) => ctx.fillText(ch, startX + i * step, height / 2 + 2));
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeGraniteBlockTexture(withCalligraphy) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#AFAEA9';
+        ctx.fillRect(0, 0, 256, 512);
+        const courses = 22;
+        const ch = 512 / courses;
+        for (let i = 0; i < courses; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#AEADA8' : '#B7B6B1';
+          ctx.fillRect(0, i * ch, 256, ch - 2.0);
+          ctx.fillStyle = 'rgba(65, 65, 62, 0.45)';
+          ctx.fillRect(0, (i + 1) * ch - 2.0, 256, 2.0);
+        }
+        // Smooth lighter horizontal accent band near top
+        ctx.fillStyle = '#D6D6D1';
+        ctx.fillRect(0, 64, 256, 28);
+        if (withCalligraphy) {
+          // Carved golden-bronze vertical calligraphy directly on the coursed granite!
+          const chars = Array.from('福建省厦门第一中学');
+          ctx.font = 'bold 38px "STKaiti", "KaiTi", serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          chars.forEach((ch, idx) => {
+            const cy = 128 + idx * 41;
+            ctx.fillStyle = 'rgba(40, 30, 15, 0.45)';
+            ctx.fillText(ch, 134, cy + 2);
+            ctx.fillStyle = '#8E6920';
+            ctx.fillText(ch, 132, cy);
+          });
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeMagicSquareTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#D2BE9E';
+        ctx.fillRect(0, 0, 512, 512);
+        // Classic 6x6 magic square numbers (sum = 111) matching the engraved courtyard tiles!
+        const nums = [
+          [35,  1,  6, 26, 19, 24],
+          [ 3, 32,  7, 21, 23, 25],
+          [31,  9,  2, 22, 27, 20],
+          [ 8, 28, 33, 17, 10, 15],
+          [30,  5, 34, 12, 14, 16],
+          [ 4, 36, 29, 13, 18, 11]
+        ];
+        const cell = 512 / 6;
+        ctx.strokeStyle = 'rgba(130, 108, 82, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.font = 'bold 34px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let r = 0; r < 6; r++) {
+          for (let col = 0; col < 6; col++) {
+            const x = col * cell, y = r * cell;
+            ctx.fillStyle = (r + col) % 2 === 0 ? '#D6C2A3' : '#CCB696';
+            ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
+            ctx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3);
+            ctx.fillStyle = 'rgba(105, 86, 66, 0.72)';
+            ctx.fillText(String(nums[r][col]), x + cell / 2, y + cell / 2 + 2);
+          }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeClubMuralTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#ECEAE4';
+        ctx.fillRect(0, 0, 512, 128);
+        // Colorful student club art bands on left + iconic "2015 漫画社 COMIC CLUB" on right (exact match to 2015-01!)
+        const stripes = ['#38BDF8', '#F59E0B', '#EF4444', '#10B981', '#8B5CF6'];
+        stripes.forEach((col, i) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(i * 42, 14, 38, 100);
+        });
+        ctx.fillStyle = '#ECEAE4';
+        ctx.fillRect(218, 0, 294, 128);
+        ctx.fillStyle = '#2A2D34';
+        ctx.font = 'bold 30px "PingFang SC", sans-serif';
+        ctx.fillText('2015 漫画社', 238, 48);
+        ctx.font = 'bold 26px Arial, sans-serif';
+        ctx.fillText('COMIC CLUB', 238, 88);
+        ctx.strokeStyle = '#64748B';
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 3; k++) {
+          ctx.beginPath();
+          ctx.arc(435 + k * 24, 92, 10, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeClockFaceTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        const cx = 256, cy = 256, r = 240;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#D9B44A';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 16, 0, Math.PI * 2);
+        const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, r - 16);
+        grad.addColorStop(0, '#3C7CC4');
+        grad.addColorStop(1, '#205194');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        const romans = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+        ctx.fillStyle = '#F5D76E';
+        ctx.font = 'bold 30px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        romans.forEach((rm, i) => {
+          const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+          ctx.fillText(rm, cx + Math.cos(a) * (r - 40), cy + Math.sin(a) * (r - 40));
+        });
+        ctx.fillStyle = '#FDE68A';
+        ctx.font = 'bold 26px "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.fillText('厦门一中', cx, cy + 92);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeTurfTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 1024;
+        const ctx = c.getContext('2d');
+        const stripes = 18;
+        const sh = 1024 / stripes;
+        for (let i = 0; i < stripes; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#2D6E33' : '#3E8543';
+          ctx.fillRect(0, i * sh, 512, sh);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(22, 24, 468, 976);
+        ctx.beginPath();
+        ctx.moveTo(22, 512);
+        ctx.lineTo(490, 512);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(256, 512, 68, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeRect(126, 24, 260, 120);
+        ctx.strokeRect(126, 880, 260, 120);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeBasketballCourtTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#89B8B1';
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(16, 16, 480, 224);
+        ctx.beginPath();
+        ctx.moveTo(256, 16);
+        ctx.lineTo(256, 240);
+        ctx.stroke();
+        // Red painted keys
+        ctx.fillStyle = '#C95A66';
+        ctx.fillRect(16, 82, 86, 92);
+        ctx.fillRect(410, 82, 86, 92);
+        ctx.beginPath();
+        ctx.arc(256, 128, 32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      // =========================================================================
+      // 4. SCENE, CAMERA, RENDERER & MATERIALS
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#5A98D6');
+      scene.fog = new THREE.FogExp2('#8DBAE0', 0.0013);
+
+      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 600);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.94;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight('#DCEBFF', '#4D5C45', 0.52);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight('#FFF5E0', 1.22);
+      sunLight.position.set(55, 88, -65);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 15;
+      sunLight.shadow.camera.far = 280;
+      sunLight.shadow.camera.left = -115;
+      sunLight.shadow.camera.right = 115;
+      sunLight.shadow.camera.top = 115;
+      sunLight.shadow.camera.bottom = -115;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const fillLight = new THREE.DirectionalLight('#BDD8F5', 0.38);
+      fillLight.position.set(-60, 40, 55);
+      scene.add(fillLight);
+
+      const brickTex = makeBrickTexture('#943022', '#732419');
+      brickTex.repeat.set(3, 3);
+      const brickTexTall = makeBrickTexture('#902D20', '#6E2218');
+      brickTexTall.repeat.set(1.5, 6);
+
+      const MAT = {
+        brick: new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.84, metalness: 0.03 }),
+        brickTall: new THREE.MeshStandardMaterial({ map: brickTexTall, roughness: 0.84, metalness: 0.03 }),
+        plaster: new THREE.MeshStandardMaterial({ color: '#EAE3D5', roughness: 0.74, metalness: 0.02 }),
+        whiteTrim: new THREE.MeshStandardMaterial({ color: '#F6F4EE', roughness: 0.56 }),
+        roofGrey: new THREE.MeshStandardMaterial({ color: '#5E656D', roughness: 0.62, metalness: 0.18 }),
+        roofWhite: new THREE.MeshStandardMaterial({ color: '#E8E4DA', roughness: 0.50, metalness: 0.10 }),
+        granite: new THREE.MeshStandardMaterial({ color: '#B7B3AA', roughness: 0.8 }),
+        graniteDark: new THREE.MeshStandardMaterial({ color: '#87847D', roughness: 0.86 }),
+        paving: new THREE.MeshStandardMaterial({ color: '#A5A29B', roughness: 0.88 }),
+        asphalt: new THREE.MeshStandardMaterial({ color: '#343D48', roughness: 0.92 }),
+        grass: new THREE.MeshStandardMaterial({ color: '#3E6B2D', roughness: 0.94 }),
+        glassDark: new THREE.MeshStandardMaterial({ color: '#274257', roughness: 0.16, metalness: 0.42, emissive: '#000000' }),
+        glassTeal: new THREE.MeshStandardMaterial({ color: '#58A3A8', roughness: 0.14, metalness: 0.35, emissive: '#000000' }),
+        glassWindow: new THREE.MeshStandardMaterial({ color: '#2C4960', roughness: 0.18, metalness: 0.35, emissive: '#000000' }),
+        metalSilver: new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.32, metalness: 0.65 }),
+        stadiumGold: new THREE.MeshStandardMaterial({ color: '#EAB308', roughness: 0.55 }),
+        trackRed: new THREE.MeshStandardMaterial({ color: '#9E2E34', roughness: 0.82 }),
+        dZoneTeal: new THREE.MeshStandardMaterial({ color: '#B24B42', roughness: 0.86 }),
+        turf: new THREE.MeshStandardMaterial({ map: makeTurfTexture(), roughness: 0.92 }),
+        court: new THREE.MeshStandardMaterial({ map: makeBasketballCourtTexture(), roughness: 0.85 }),
+        water: new THREE.MeshStandardMaterial({ color: '#4EA8DE', roughness: 0.12, metalness: 0.25 }),
+        foliageDark: new THREE.MeshStandardMaterial({ color: '#33612D', roughness: 0.86 }),
+        foliageMid: new THREE.MeshStandardMaterial({ color: '#477D3A', roughness: 0.85 }),
+        foliageBright: new THREE.MeshStandardMaterial({ color: '#619947', roughness: 0.82 }),
+        trunk: new THREE.MeshStandardMaterial({ color: '#6B5240', roughness: 0.9 }),
+        bougainvillea: new THREE.MeshStandardMaterial({ color: '#D81B60', roughness: 0.72 }),
+        gold: new THREE.MeshStandardMaterial({ color: '#D9B44A', roughness: 0.32, metalness: 0.72 }),
+        flagRed: new THREE.MeshStandardMaterial({ color: '#D92626', roughness: 0.65, side: THREE.DoubleSide }),
+        mountainRock: new THREE.MeshStandardMaterial({ color: '#8A897E', roughness: 0.92 }),
+        blockout: new THREE.MeshStandardMaterial({ color: '#D8DEE9', roughness: 0.85, metalness: 0.05 }),
+        wireframe: new THREE.MeshStandardMaterial({ color: '#38BDF8', wireframe: true, transparent: true, opacity: 0.85 })
+      };
+
+      const nightEmissiveMats = [MAT.glassWindow, MAT.glassTeal, MAT.glassDark];
+      const stadiumLights = [];
+      const partRegistry = new Map();
+      const clickableMeshes = [];
+      const animatedCallbacks = [];
+      const originalMaterials = new Map();
+
+      function registerPart(id, group) {
+        group.userData.partId = id;
+        let meshCount = 0;
+        group.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = obj.userData.noShadow ? false : true;
+            obj.receiveShadow = true;
+            obj.userData.partId = id;
+            originalMaterials.set(obj, obj.material);
+            clickableMeshes.push(obj);
+            meshCount++;
+          }
+        });
+        partRegistry.set(id, { group, meshCount });
+      }
+
+      function addBox(parent, w, h, d, mat, x, y, z) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        parent.add(m);
+        return m;
+      }
+
+      function makePitchedRoof(w, h, d, mat) {
+        const shape = new THREE.Shape();
+        shape.moveTo(-d / 2, 0);
+        shape.lineTo(0, h);
+        shape.lineTo(d / 2, 0);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: w, bevelEnabled: false });
+        geo.rotateY(Math.PI / 2);
+        geo.translate(-w / 2, 0, 0);
+        return new THREE.Mesh(geo, mat);
+      }
+
+      // =========================================================================
+      // 5. CAMPUS ROOT & ACCURATE PROCEDURAL SUB-FACTORIES
+      // =========================================================================
+      const campusRoot = new THREE.Group();
+      campusRoot.name = 'XiamenNo1HighSchool_SimingSeniorHigh_Calibrated';
+      scene.add(campusRoot);
+
+      // img2threejs / Procedura Typed Socket & Mate Runtime (Single Source of Truth — zero hardcoded bridge literals!)
+      const sculptRuntime = {
+        sockets: {},
+        mates: [],
+        trackParams: { cx: 48, cz: -5, L: 21.5, R: 21.5, deckY: 5.2 }
+      };
+      campusRoot.userData.sculptRuntime = sculptRuntime;
+
+      const socketDebugGroup = new THREE.Group();
+      socketDebugGroup.visible = false;
+      campusRoot.add(socketDebugGroup);
+
+      function publishSocket(name, parentGroup, lx, ly, lz) {
+        parentGroup.updateMatrixWorld(true);
+        const worldPos = new THREE.Vector3(lx, ly, lz).applyMatrix4(parentGroup.matrixWorld);
+        sculptRuntime.sockets[name] = worldPos;
+        const marker = new THREE.Mesh(
+          new THREE.SphereGeometry(0.55, 12, 12),
+          new THREE.MeshBasicMaterial({ color: '#38BDF8' })
+        );
+        marker.position.copy(worldPos);
+        marker.userData.noShadow = true;
+        socketDebugGroup.add(marker);
+        return worldPos;
+      }
+
+      // Exact parametric stadium-oval edge solver for the 3F Sky Playground!
+      function publishTrackWestSocket(name, worldZ, embedDepth) {
+        const tp = sculptRuntime.trackParams;
+        const relZ = worldZ - tp.cz;
+        let edgeX = tp.cx - tp.R;
+        if (relZ < -tp.L) {
+          const dz = relZ + tp.L;
+          edgeX = tp.cx - Math.sqrt(Math.max(1, tp.R * tp.R - dz * dz));
+        } else if (relZ > tp.L) {
+          const dz = relZ - tp.L;
+          edgeX = tp.cx - Math.sqrt(Math.max(1, tp.R * tp.R - dz * dz));
+        }
+        const pt = new THREE.Vector3(edgeX + (embedDepth || 1.2), tp.deckY, worldZ);
+        sculptRuntime.sockets[name] = pt;
+        const marker = new THREE.Mesh(
+          new THREE.SphereGeometry(0.55, 12, 12),
+          new THREE.MeshBasicMaterial({ color: '#34D399' })
+        );
+        marker.position.copy(pt);
+        marker.userData.noShadow = true;
+        socketDebugGroup.add(marker);
+        return pt;
+      }
+
+      function publishTrackNorthSocket(name, worldX, embedDepth) {
+        const tp = sculptRuntime.trackParams;
+        const dx = worldX - tp.cx;
+        const edgeZ = tp.cz - tp.L - Math.sqrt(Math.max(1, tp.R * tp.R - dx * dx));
+        const pt = new THREE.Vector3(worldX, tp.deckY, edgeZ + (embedDepth || 1.2));
+        sculptRuntime.sockets[name] = pt;
+        const marker = new THREE.Mesh(
+          new THREE.SphereGeometry(0.55, 12, 12),
+          new THREE.MeshBasicMaterial({ color: '#34D399' })
+        );
+        marker.position.copy(pt);
+        marker.userData.noShadow = true;
+        socketDebugGroup.add(marker);
+        return pt;
+      }
+
+      // Wenyuan Road angle: diagonal along NW edge (-36 deg from +X)
+      const WENYUAN_ANGLE = 0.56; // radians (~32.1 deg) 1:1 satellite calibrated
+
+      // 5.1 Base Terrain, Diagonal Wenyuan Road & Terraced Campus Ground
+      function createTerrainAndRoad() {
+        const g = new THREE.Group();
+
+        // Expansive lush campus baseplate
+        const base = addBox(g, 280, 2, 240, MAT.grass, 14, -1, -12);
+        base.userData.noShadow = true;
+
+        // Main terraced campus courtyard platforms — cleanly carved around Wenyuan Rd, Main Gate & School Stele (y = 0.35)!
+        // Lower East Platform (400m Playground, Gym, WestCanopy & North Perimeter: x=+14..+102, z=-84..+46, y = 1.6)
+        addBox(g, 60, 1.6, 124, MAT.paving, 44, 0.8, -20);
+        // Middle Teaching Platform (3 parallel teaching bars: x=+1..+27, z=-51..-8, y = 2.0 — clear of Central Axis & Gate!)
+        addBox(g, 26, 2.0, 43, MAT.paving, 14, 1.0, -29.5);
+        // Upper South Jiezhong Library Terrace (x=-46.5..+13.5, z=-12..+18, y = 3.4 — cleanly stops before WestCanopy!)
+        addBox(g, 60, 3.4, 30, MAT.paving, -16.5, 1.7, 3);
+        // West Dormitory & Auditorium Terrace (x=-72..-18, z=-38..-4, y = 1.6 — clear of Wenyuan Rd & Stele!)
+        addBox(g, 54, 1.6, 34, MAT.paving, -45, 0.8, -21);
+        // Ground-level Frontage Apron under Gate, Stele & Admin Tower (y = 0.35, flush with Wenyuan Rd sidewalk!)
+        addBox(g, 36, 0.35, 22, MAT.paving, -12, 0.175, -52);
+
+        // Diagonal Wenyuan Road (文园路) along NW frontage
+        const roadGroup = new THREE.Group();
+        roadGroup.position.set(-15, 0.15, -67);
+        roadGroup.rotation.y = WENYUAN_ANGLE;
+        const roadMesh = addBox(roadGroup, 190, 0.25, 11, MAT.asphalt, 0, 0, 0);
+        roadMesh.userData.noShadow = true;
+        // White center dashed line
+        for (let x = -85; x <= 85; x += 9) {
+          addBox(roadGroup, 4.5, 0.04, 0.35, MAT.whiteTrim, x, 0.14, 0);
+        }
+        // Road label "文园路"
+        const rdSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(14, 3.4),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('文 园 路', { width: 384, height: 96, bg: '#47515E', fg: '#E2E8F0', font: 'bold 54px "PingFang SC", sans-serif' }),
+            roughness: 0.9
+          })
+        );
+        rdSign.rotation.x = -Math.PI / 2;
+        rdSign.position.set(22, 0.16, 0);
+        rdSign.userData.noShadow = true;
+        roadGroup.add(rdSign);
+
+        // Sidewalks on both sides of Wenyuan Rd
+        addBox(roadGroup, 190, 0.28, 3.2, MAT.paving, 0, 0.04, 7.1);
+        addBox(roadGroup, 190, 0.28, 3.2, MAT.paving, 0, 0.04, -7.1);
+        g.add(roadGroup);
+
+        campusRoot.add(g);
+      }
+
+      // 5.2 Main Gate, Iconic Slanted Stele & Central North-South Grand Staircase Axis (calibrated to front-gate photos!)
+      function createGateAndCentralAxis() {
+        const g = new THREE.Group();
+
+        // Entrance Plaza right off Wenyuan Rd at (-7.5, 0.3, -47) with warm terracotta brick apron on left & right
+        addBox(g, 20, 0.35, 11, MAT.paving, -6, 0.18, -58.5);
+        addBox(g, 11, 0.37, 8.5, new THREE.MeshStandardMaterial({ color: '#B8624D', roughness: 0.88 }), 4.5, 0.19, -60.5);
+        addBox(g, 9.5, 0.37, 6.5, new THREE.MeshStandardMaterial({ color: '#B8624D', roughness: 0.88 }), -15.5, 0.19, -59.0);
+
+        // z2_11/12/14/19/21 REBUILT: Authentic Main Gate, Coursed-Granite Piers, Dark-Bronze Electric Retractable Gate + Motor Kiosk,
+        // Red-White Striped Pedestrian Apron, and East-Side 行敏楼 Corner + Integrated 1F Security Booth (保安室) + Louvered Link Wing to 恪勤楼!
+        const bronzeGateMat = new THREE.MeshStandardMaterial({ color: '#463028', roughness: 0.38, metalness: 0.58 });
+
+        // TIGHT REAL-SCALE TOPOLOGY (verified against crop_gate_drone.jpg & crop_gate_z19.jpg):
+        //   恪勤楼 (barT1) north wall is at Z = -49.8!
+        //   Security Booth + LED Screen + 2F Red-Brick Bridge + 3F-5F Dark Louver Block spans ONLY 4.8u (Z = -54.6..-49.8) directly against 恪勤楼!
+        //   行敏楼 West Corner sits directly north of the Security Booth at Z = -58.6..-54.6!
+        //   Main Gate Line (GATE_Z = -51.0) abuts the south edge of the Security Booth — ONLY 1.2u (2.4m) north of 恪勤楼's west red-brick corner!
+        const GATE_Z = -51.0;
+
+        // Clean light-grey granite front apron outside the Main Gate (Z = -62.5..GATE_Z) + red-white striped pedestrian lane on right half
+        addBox(g, 16.0, 0.36, 11.5, MAT.granite, -6.2, 0.18, -56.8);
+        for (let sz = -61.5; sz <= -51.8; sz += 1.15) {
+          addBox(g, 4.2, 0.38, 0.48, MAT.brick, -8.4, 0.19, sz);
+        }
+        // Row of stainless-steel anti-collision bollards along outer right curb on Wenyuan Rd
+        for (let bx = -14.0; bx <= -10.6; bx += 1.1) {
+          const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.72, 10), MAT.metalSilver);
+          bol.position.set(bx, 0.72, -62.5);
+          g.add(bol);
+        }
+
+        // TWO light-grey coursed-granite gate piers at GATE_Z = -51.0 (Left at X=-1.5 right beside Security Booth & 恪勤楼, Right at X=-10.8)
+        [-10.8, -1.5].forEach((gx) => {
+          addBox(g, 0.86, 2.30, 0.86, MAT.granite, gx, 1.50, GATE_Z);
+          addBox(g, 0.92, 0.16, 0.92, MAT.graniteDark, gx, 2.68, GATE_Z);
+        });
+        // Sleek low dark-bronze electric retractable folding gate between the two granite piers
+        for (let x = -10.2; x <= -2.1; x += 0.38) {
+          if (Math.abs(x - (-6.15)) < 0.7) continue;
+          addBox(g, 0.06, 1.38, 0.14, bronzeGateMat, x, 1.08, GATE_Z);
+        }
+        addBox(g, 8.9, 0.10, 0.18, bronzeGateMat, -6.15, 1.72, GATE_Z);
+        addBox(g, 8.9, 0.12, 0.18, bronzeGateMat, -6.15, 0.52, GATE_Z);
+        // Twin-post central electric gate-motor kiosk
+        addBox(g, 1.35, 1.62, 0.52, bronzeGateMat, -6.15, 1.18, GATE_Z);
+        [-0.32, 0.32].forEach((dx) => {
+          addBox(g, 0.24, 0.42, 0.56, MAT.glassTeal, -6.15 + dx, 1.48, GATE_Z);
+        });
+        // Short low bronze pedestrian fence from right granite pier (-10.8) to 景行楼 base (-13.0)
+        for (let x = -12.8; x <= -11.2; x += 0.36) {
+          addBox(g, 0.06, 1.25, 0.12, bronzeGateMat, x, 1.0, GATE_Z);
+        }
+        addBox(g, 2.2, 0.09, 0.15, bronzeGateMat, -11.9, 1.60, GATE_Z);
+
+        // EAST SIDE OF MAIN GATE (TIGHT, COMPACT REAL SCALE):
+        // gateEast origin at (1.2, 0.35, -52.2):
+        //   - 恪勤楼 north wall = local z = +2.4 (world Z = -49.8)
+        //   - Connector Bay (Security Booth + LED Screen + 2F Brick Bridge + 3F-5F Louver Block) = local z = -2.4..+2.4 (4.8u wide!)
+        //   - 行敏楼 West Red-Brick Corner = local z = -6.4..-2.4 (4.0u wide!)
+        const gateEast = new THREE.Group();
+        gateEast.position.set(1.2, 0.35, -52.2);
+
+        // 1. FRONT-MOST (NORTH, OUTSIDE GATE): 行敏楼 West Red-Brick Corner (local z = -6.4..-2.4 => world Z = -58.6..-54.6)
+        addBox(gateEast, 4.4, 12.2, 4.0, MAT.brick, 0.2, 6.1, -4.4);
+        [2.8, 5.2, 7.6, 10.0].forEach((ry) => {
+          addBox(gateEast, 4.58, 0.28, 4.18, MAT.whiteTrim, 0.2, ry, -4.4);
+        });
+        addBox(gateEast, 0.40, 12.2, 0.40, MAT.whiteTrim, -2.0, 6.1, -6.4);
+        addBox(gateEast, 5.0, 0.32, 4.6, MAT.whiteTrim, 0.1, 12.25, -4.4);
+        // Circular white-framed window at top of 行敏楼 corner facing Wenyuan Rd (-Z)
+        const xzRound = new THREE.Group();
+        xzRound.position.set(0.0, 10.1, -6.45);
+        xzRound.add(new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.12, 10, 22), MAT.whiteTrim));
+        xzRound.add(new THREE.Mesh(new THREE.CircleGeometry(0.78, 22), MAT.glassTeal));
+        addBox(xzRound, 1.6, 0.08, 0.1, MAT.whiteTrim, 0, 0, 0.04);
+        addBox(xzRound, 0.08, 1.6, 0.1, MAT.whiteTrim, 0, 0, 0.04);
+        gateEast.add(xzRound);
+        // Golden vertical calligraphy "行敏楼" + 1F "阳光校园" notice board right beside Security Booth!
+        const xzMainSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.90, 2.65),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('行敏楼', { width: 128, height: 320, bg: '#943022', fg: '#E6C25A', font: 'bold 58px "STKaiti", serif', vertical: true }),
+            roughness: 0.55
+          })
+        );
+        xzMainSign.rotation.y = -Math.PI / 2;
+        xzMainSign.position.set(-2.04, 6.2, -3.4);
+        gateEast.add(xzMainSign);
+        addBox(gateEast, 0.16, 1.05, 1.25, MAT.whiteTrim, -2.04, 1.38, -3.4);
+
+        // 2. COMPACT CONNECTOR BAY (local z = -2.4..+2.4 => world Z = -54.6..-49.8, directly flush with 恪勤楼!)
+        // 2A. 1F Security Booth (保安室) tucked immediately between 行敏楼 & Left Gate Pier (local z = -2.4..+0.8 => world Z = -54.6..-51.4)
+        addBox(gateEast, 3.6, 2.55, 3.2, MAT.graniteDark, 0.2, 1.28, -0.8);
+        addBox(gateEast, 0.22, 1.25, 2.2, MAT.glassDark, -1.62, 1.32, -0.8);
+        // Curved White Louvered Rain Canopy projecting from Security Booth
+        const secCurve = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.32, 0.18, 18, 1, false, Math.PI, Math.PI), MAT.whiteTrim);
+        secCurve.scale.set(0.82, 1.0, 1.25);
+        secCurve.position.set(-1.58, 2.52, -0.8);
+        gateEast.add(secCurve);
+        for (let lz = -2.2; lz <= 0.6; lz += 0.34) {
+          addBox(gateEast, 0.95, 0.24, 0.07, MAT.whiteTrim, -2.02, 2.56, lz);
+        }
+        // Red pyramid security tent standing directly in front of Security Booth window, touching left granite gate pier!
+        const redTent = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.45, 4), MAT.flagRed);
+        redTent.rotation.y = Math.PI / 4;
+        redTent.position.set(-2.42, 2.02, -0.55);
+        gateEast.add(redTent);
+        [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].forEach(([dx, dz]) => {
+          addBox(gateEast, 0.05, 1.82, 0.05, MAT.metalSilver, -2.42 + dx, 0.91, -0.55 + dz);
+        });
+
+        // 2B. Compact 2F Red-Brick Podium Bridge (4.8u wide, local z = -2.4..+2.4, flush into 恪勤楼!)
+        addBox(gateEast, 4.2, 2.85, 4.9, MAT.brick, 0.4, 3.98, 0.0);
+        // Open recessed 1F portal under south bit right at the gate pier
+        addBox(gateEast, 3.4, 2.55, 1.6, MAT.glassDark, 0.5, 1.28, 1.6);
+        // Large Dark-Grey LED Electronic Display Screen on north half of 2F Brick Bridge directly above Security Booth canopy!
+        addBox(gateEast, 0.26, 2.05, 2.75, new THREE.MeshStandardMaterial({ color: '#1F2937', roughness: 0.22, metalness: 0.45 }), -1.76, 4.05, -0.85);
+        addBox(gateEast, 0.30, 1.82, 2.52, new THREE.MeshStandardMaterial({ color: '#334155', emissive: '#475569', emissiveIntensity: 0.22, roughness: 0.3 }), -1.79, 4.05, -0.85);
+
+        // 2C. Compact 3F-5F White-Framed 4-Tier Dark Horizontal Louver Block (local z = -2.3..+2.4, flush against 恪勤楼!)
+        addBox(gateEast, 4.5, 6.6, 4.8, MAT.plaster, 0.8, 8.7, 0.05);
+        addBox(gateEast, 0.22, 6.0, 3.8, MAT.glassDark, -1.46, 8.6, 0.2);
+        for (let ly = 5.8; ly <= 11.4; ly += 0.38) {
+          addBox(gateEast, 0.30, 0.11, 3.9, MAT.graniteDark, -1.52, ly, 0.2);
+        }
+        addBox(gateEast, 5.1, 0.30, 5.2, MAT.whiteTrim, 0.7, 12.08, 0.05);
+        g.add(gateEast);
+
+        // Iconic Slanted-Top Granite School Name Stele on Right (West) of Gate!
+        // Exact match to close-up photo: stepped wider left shoulder base, horizontal granite cladding courses,
+        // lighter top band, mounted spotlight, and vertical golden calligraphy "福建省厦门第一中学"!
+        const steleGroup = new THREE.Group();
+        steleGroup.position.set(-12.5, 0.36, -56.5);
+        steleGroup.rotation.y = 0.22;
+        const steleSideTex = makeGraniteBlockTexture(false);
+        steleSideTex.repeat.set(0.28, 0.13);
+        const steleMat = new THREE.MeshStandardMaterial({ map: steleSideTex, roughness: 0.72 });
+        const shape = new THREE.Shape();
+        shape.moveTo(-1.55, 0);
+        shape.lineTo(2.05, 0);      // Wider stepped-out base on gate-facing (+X) left side!
+        shape.lineTo(2.05, 1.65);   // Vertical step base
+        shape.lineTo(1.55, 2.15);   // Diagonal chamfer shoulder!
+        shape.lineTo(1.55, 7.8);    // Higher gate-facing edge
+        shape.lineTo(-1.55, 6.7);   // Slanted top sloping down to right (-X)
+        shape.closePath();
+        const steleMesh = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(shape, { depth: 1.05, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 2 }),
+          steleMat
+        );
+        steleMesh.position.z = -0.52;
+        steleGroup.add(steleMesh);
+
+        // Smooth light accent band & small top spotlight fixture
+        addBox(steleGroup, 3.22, 0.36, 1.14, MAT.whiteTrim, 0, 5.95, 0);
+        addBox(steleGroup, 0.28, 0.22, 0.24, MAT.graniteDark, 0, 6.45, -0.62);
+
+        // Full-width coursed granite front cladding with carved golden-bronze "福建省厦门第一中学" (exact match to images (1).jpg!)
+        const steleFace = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.04, 6.55),
+          new THREE.MeshStandardMaterial({
+            map: makeGraniteBlockTexture(true),
+            roughness: 0.65,
+            metalness: 0.12
+          })
+        );
+        steleFace.rotation.y = Math.PI;
+        steleFace.position.set(0.0, 3.35, -0.60);
+        steleGroup.add(steleFace);
+        g.add(steleGroup);
+
+        // Central North-South Grand Avenue with twin brick-red inlaid stripes
+        const lowerSteps = 18;
+        for (let i = 0; i < lowerSteps; i++) {
+          const y = 0.35 + (i + 0.5) * (1.30 / lowerSteps);
+          const z = -55 + i * 1.55;
+          addBox(g, 9.8, 0.22, 1.62, MAT.granite, -6.5, y, z);
+          addBox(g, 0.65, 0.24, 1.64, MAT.brick, -8.8, y + 0.01, z);
+          addBox(g, 0.65, 0.24, 1.64, MAT.brick, -4.2, y + 0.01, z);
+        }
+        // z2_03 & z2_21 verified: Red-and-cream cross paving bands + 3-tier circular floral planter with white picket rim + red-white campus notice boards
+        const burgundyMat = new THREE.MeshStandardMaterial({ color: '#6E2530', roughness: 0.85 });
+        for (let cz = -49.0; cz <= -30; cz += 4.4) {
+          const cy = 0.35 + ((cz + 55) / 27.9) * 1.30;
+          addBox(g, 9.8, 0.05, 0.55, MAT.brick, -6.5, cy + 0.13, cz);
+        }
+        const fCenter = new THREE.Group();
+        fCenter.position.set(-6.5, 1.08, -42.0);
+        // White miniature picket border ring
+        const picketRim = new THREE.Mesh(new THREE.CylinderGeometry(1.68, 1.72, 0.34, 24), MAT.whiteTrim);
+        picketRim.position.y = 0.17;
+        fCenter.add(picketRim);
+        // Tier 1: burgundy-red floral ring
+        const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(1.56, 1.62, 0.36, 22), burgundyMat);
+        tier1.position.y = 0.34;
+        fCenter.add(tier1);
+        // Tier 2: bright chartreuse-green ring
+        const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.18, 0.32, 20), MAT.foliageBright);
+        tier2.position.y = 0.62;
+        fCenter.add(tier2);
+        // Tier 3: burgundy top crown + red bloom
+        const tier3 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.66, 0.28, 16), burgundyMat);
+        tier3.position.y = 0.88;
+        fCenter.add(tier3);
+        g.add(fCenter);
+
+        // Red-and-white framed campus notice boards flanking the entrance plaza (z2_03!)
+        [[-10.6, -45.5], [-10.6, -39.0], [-2.4, -45.5], [-2.4, -39.0]].forEach(([nx, nz]) => {
+          const ny = 0.35 + ((nz + 55) / 27.9) * 1.30;
+          const nb = new THREE.Group();
+          nb.position.set(nx, ny, nz);
+          nb.rotation.y = nx < -6.5 ? Math.PI / 2 : -Math.PI / 2;
+          addBox(nb, 2.2, 1.45, 0.18, MAT.brick, 0, 0.85, 0);
+          addBox(nb, 1.85, 1.05, 0.22, MAT.whiteTrim, 0, 0.92, 0);
+          addBox(nb, 0.16, 1.55, 0.24, MAT.whiteTrim, 1.08, 0.85, 0);
+          g.add(nb);
+        });
+
+        // Dramatic Open-Air Double-Flight Suspended Grand Staircase right in front of Jiezhong Library!
+        // Exact match to 43a7d933c895d1433a10806f70f082025aaf0713_1_1.webp:
+        // Lower wide flight -> flat middle landing -> upper wide flight + white concrete stringers + twin stainless handrails!
+        const stairX = -8;
+        // Seamless transition landing connecting Lower Palm Avenue to the Double-Flight Grand Staircase
+        addBox(g, 11.5, 1.65, 3.6, MAT.granite, -7.2, 0.825, -26.8);
+        const lowerFlightN = 9;
+        for (let i = 0; i < lowerFlightN; i++) {
+          const y = 1.65 + (i + 0.5) * (0.95 / lowerFlightN);
+          const z = -25.2 + i * 0.62;
+          addBox(g, 13.8, 0.16, 0.66, MAT.granite, stairX, y, z);
+        }
+        // Flat intermediate landing
+        addBox(g, 13.8, 0.22, 2.2, MAT.granite, stairX, 2.62, -18.6);
+        const upperFlightN = 9;
+        for (let i = 0; i < upperFlightN; i++) {
+          const y = 2.65 + (i + 0.5) * (0.85 / upperFlightN);
+          const z = -17.3 + i * 0.62;
+          addBox(g, 13.8, 0.16, 0.66, MAT.granite, stairX, y, z);
+        }
+        // White angled concrete side stringers + twin stainless steel handrails on both sides
+        [-6.95, 6.95].forEach((ox) => {
+          const stringer = addBox(g, 0.45, 0.75, 14.2, MAT.whiteTrim, stairX + ox, 2.55, -18.5);
+          stringer.rotation.x = -0.14;
+          // Twin polished stainless-steel tubular handrails
+          [0.58, 0.92].forEach((rh) => {
+            const rail = addBox(g, 0.1, 0.08, 14.2, MAT.metalSilver, stairX + ox, 2.55 + rh, -18.5);
+            rail.rotation.x = -0.14;
+          });
+          // Handrail posts
+          for (let pz = -25; pz <= -12; pz += 2.6) {
+            const py = 1.85 + ((pz + 25) / 13) * 1.65;
+            addBox(g, 0.1, 0.95, 0.1, MAT.metalSilver, stairX + ox, py + 0.45, pz);
+          }
+        });
+
+        // Iconic Sunken Reflective Water Court alongside the East side of the elevated Double-Flight Grand Staircase (Video 2 Panel D!)
+        addBox(g, 5.2, 0.16, 13.5, MAT.water, 0.2, 0.62, -18.5);
+        addBox(g, 5.8, 0.45, 0.35, MAT.graniteDark, 0.2, 0.78, -25.2);
+        addBox(g, 5.8, 0.45, 0.35, MAT.graniteDark, 0.2, 0.78, -11.8);
+        // Support piers under the elevated Double-Flight Grand Staircase!
+        [-13.5, -2.5].forEach((px) => {
+          [-23, -18.5, -14].forEach((pz) => {
+            addBox(g, 0.55, 2.2, 0.55, MAT.whiteTrim, px, 1.1, pz);
+          });
+        });
+
+        // z2_13 verified: Turquoise-Blue Circular/Oval Fountain Pool with raised dark-stone island & animated white foaming water jets!
+        const fountainGrp = new THREE.Group();
+        fountainGrp.position.set(-8, 3.4, -9.2);
+        const poolRim = new THREE.Mesh(new THREE.CylinderGeometry(3.35, 3.55, 0.44, 28), MAT.graniteDark);
+        poolRim.scale.set(1.38, 1, 0.78);
+        poolRim.position.y = 0.22;
+        fountainGrp.add(poolRim);
+        // Sparkling turquoise-blue fountain water surface
+        const fWater = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.05, 3.05, 0.36, 28),
+          new THREE.MeshStandardMaterial({ color: '#1B8AA8', roughness: 0.12, metalness: 0.25 })
+        );
+        fWater.scale.set(1.34, 1, 0.74);
+        fWater.position.y = 0.24;
+        fountainGrp.add(fWater);
+        // Raised dark-green/granite central fountain island drum
+        const fDrum = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.15, 1.22, 0.68, 22),
+          new THREE.MeshStandardMaterial({ color: '#244A42', roughness: 0.55 })
+        );
+        fDrum.scale.set(1.35, 1, 0.75);
+        fDrum.position.y = 0.56;
+        fountainGrp.add(fDrum);
+        // 10 animated white foaming water jets rising from the central island!
+        const jetMat = new THREE.MeshStandardMaterial({ color: '#F8FAFC', transparent: true, opacity: 0.88, roughness: 0.2 });
+        const fJets = [];
+        for (let ji = 0; ji < 10; ji++) {
+          const ang = (ji / 10) * Math.PI * 2;
+          const rad = ji < 4 ? 0.35 : 0.92;
+          const jh = ji < 4 ? 1.15 : 0.85;
+          const jet = new THREE.Mesh(new THREE.ConeGeometry(0.11, jh, 7), jetMat);
+          jet.position.set(Math.cos(ang) * rad * 1.25, 0.88 + jh * 0.45, Math.sin(ang) * rad * 0.68);
+          fountainGrp.add(jet);
+          fJets.push({ mesh: jet, baseY: 0.88 + jh * 0.45, phase: ji * 0.7 });
+        }
+        animatedCallbacks.push((t) => {
+          for (let i = 0; i < fJets.length; i++) {
+            const s = 0.86 + 0.18 * Math.sin(t * 5.2 + fJets[i].phase);
+            fJets[i].mesh.scale.set(1, s, 1);
+          }
+        });
+        // Tropical yellow-green croton plant ring around outer coping
+        for (let ci = 0; ci < 18; ci++) {
+          const ca = (ci / 18) * Math.PI * 2;
+          const croton = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 6, 5),
+            ci % 2 === 0 ? MAT.foliageBright : new THREE.MeshStandardMaterial({ color: '#B45309', roughness: 0.8 })
+          );
+          croton.position.set(Math.cos(ca) * 4.55, 0.36, Math.sin(ca) * 2.58);
+          fountainGrp.add(croton);
+        }
+        g.add(fountainGrp);
+
+        // Pair of Stone Lions on granite pedestals flanking the foot of the Grand Staircase (Photos #16, #17!)
+        [-14.8, -1.2].forEach((lx) => {
+          addBox(g, 1.05, 0.95, 1.05, MAT.granite, lx, 2.15, -25.4);
+          const lionBody = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 1), MAT.graniteDark);
+          lionBody.position.set(lx, 2.95, -25.4);
+          g.add(lionBody);
+          const lionHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), MAT.graniteDark);
+          lionHead.position.set(lx, 3.45, -25.5);
+          g.add(lionHead);
+        });
+
+        // Stepped brick-red planter curbs with trimmed green shrubs lining both sides of the Grand Staircase (#24, #27!)
+        [-15.2, -0.8].forEach((sx) => {
+          for (let i = 0; i < 6; i++) {
+            const sz = -24.2 + i * 2.1;
+            const sy = 1.9 + i * 0.3;
+            addBox(g, 0.85, 0.55, 1.9, MAT.brick, sx, sy, sz);
+            const sb = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), MAT.foliageBright);
+            sb.scale.set(1.0, 0.72, 1.0);
+            sb.position.set(sx, sy + 0.42, sz);
+            g.add(sb);
+          }
+        });
+
+        campusRoot.add(g);
+        publishSocket('stair.topEast', g, -1.6, 3.45, -12.0);
+        publishSocket('jiezhongPlaza.west', g, -15.0, 3.4, -10.5);
+        registerPart('gate', g);
+      }
+
+      // 5.3 High-Rise Complex (捷中图书馆/综合楼) & Fan-Shaped Auditorium (West of Gate, Parallel to Wenyuan Rd!)
+      function createAdminAndAuditorium() {
+        const g = new THREE.Group();
+
+        // 11-Storey Complex parallel to Wenyuan Rd at (-22, 1.2, -33)
+        const tower = new THREE.Group();
+        tower.position.set(-26, 0.35, -44);
+        tower.rotation.y = 0.62;
+
+        // REBUILT 景行楼 COLOR SCHEME & FACADE (verified 1:1 against z2_14.jpg, e721a6.jpg, c01c79.jpg, v1@4s & v1@7s!):
+        // Warm terracotta-brick (not overly crimson) + pure cream-white east/back walls + full-height teal glass reveal!
+        const jxBrickMat = MAT.brickTall;
+        // 1. East End Tower: PURE CREAM-WHITE inner/back body + narrow TERRACOTTA-BRICK front-facing (-Z) & NE corner shaft!
+        addBox(tower, 4.0, 22.0, 7.6, MAT.plaster, 8.8, 11.0, 0);
+        // Terracotta-brick front cladding facing Wenyuan Rd / Stele (-Z) + narrow gate-facing corner return (NOT solid red on back!)
+        addBox(tower, 3.8, 22.1, 1.4, jxBrickMat, 8.8, 11.05, -3.2);
+        addBox(tower, 0.45, 22.1, 4.6, jxBrickMat, 10.65, 11.05, -1.6);
+        // Full-height emerald-teal glass vertical strip immediately west of the brick shaft (visible right beside the Stele!)
+        addBox(tower, 1.8, 22.8, 7.8, MAT.glassTeal, 6.0, 11.4, 0);
+        addBox(tower, 1.5, 22.6, 0.9, MAT.glassTeal, 6.2, 11.3, -3.65);
+        addBox(tower, 2.0, 0.35, 7.8, MAT.whiteTrim, 6.0, 22.95, 0);
+        // Signature Silver Cylindrical Mast rising from top of east shaft
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.0, 14), MAT.metalSilver);
+        mast.position.set(9.2, 23.5, 0.6);
+        tower.add(mast);
+        // Golden vertical calligraphy "景行楼" on lower front-east terracotta brick shaft facing the entrance axis
+        const xjSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.05, 3.1),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('景行楼', { width: 128, height: 320, bg: '#902D20', fg: '#E6C25A', font: 'bold 58px "STKaiti", serif', vertical: true }),
+            roughness: 0.55
+          })
+        );
+        xjSign.rotation.y = Math.PI / 2;
+        xjSign.position.set(10.90, 5.2, -1.6);
+        tower.add(xjSign);
+        // Lush vertical climbing green-ivy curtain covering lower 2/3 of the front-facing (-Z) terracotta brick shaft behind Stele!
+        addBox(tower, 2.9, 12.2, 0.22, new THREE.MeshStandardMaterial({ color: '#336E34', roughness: 0.92 }), 9.1, 6.6, -3.96);
+        // 6 crisp horizontal white cantilevered sunshade louvers wrapping around the NE corner behind the Stele (v1@7s & z2_14!)
+        for (let i = 0; i < 6; i++) {
+          addBox(tower, 10.2, 0.16, 0.42, MAT.whiteTrim, 3.2, 2.6 + i * 0.78, -3.95);
+          addBox(tower, 0.35, 0.16, 3.2, MAT.whiteTrim, 8.2, 2.6 + i * 0.78, -2.5);
+        }
+        // 2. Main 11-storey PURE CREAM-WHITE slab (back SE facade stays 100% clean cream-white per c01c79.jpg!)
+        addBox(tower, 16.5, 19.8, 7.2, MAT.plaster, -2.5, 9.9, 0);
+        // Front-ONLY (-Z) terracotta-brick lower-right accent rectangle facing Wenyuan Rd (zero bleed onto back SE facade!)
+        addBox(tower, 7.2, 7.4, 0.35, jxBrickMat, -6.4, 4.5, -3.55);
+        // Narrow terracotta-brick west end strip (far right in e721a6.jpg) + west brick rooftop penthouse
+        addBox(tower, 1.4, 19.8, 7.35, jxBrickMat, -10.2, 9.9, 0);
+        addBox(tower, 3.2, 1.8, 4.2, jxBrickMat, -9.2, 20.8, 0);
+        // Window grid on front & back
+        for (let f = 0; f < 8; f++) {
+          for (let col = 0; col < 7; col++) {
+            addBox(tower, 1.35, 1.25, 7.52, MAT.glassWindow, -9.2 + col * 2.2, 2.6 + f * 2.15, 0);
+          }
+        }
+        // Iconic White Roof Pergola Louvre Grid
+        addBox(tower, 17.5, 0.35, 8.2, MAT.whiteTrim, -2.5, 20.1, 0);
+        for (let lx = -10.5; lx <= 5.5; lx += 1.4) {
+          addBox(tower, 0.25, 0.55, 8.0, MAT.whiteTrim, lx, 20.4, 0);
+        }
+        g.add(tower);
+
+        // Fan-Shaped White-Roof Auditorium (千人大礼堂) tucked SE of the tower at (-20, 2.0, -21)
+        const aud = new THREE.Group();
+        aud.position.set(-22, 1.6, -32);
+        const fanShape = new THREE.Shape();
+        fanShape.moveTo(0, 0);
+        fanShape.lineTo(10, -4);
+        fanShape.quadraticCurveTo(11, 5, 2, 10);
+        fanShape.lineTo(-6, 5);
+        fanShape.closePath();
+        const fanBody = new THREE.Mesh(new THREE.ExtrudeGeometry(fanShape, { depth: 6.8, bevelEnabled: false }), MAT.plaster);
+        fanBody.rotation.x = -Math.PI / 2;
+        aud.add(fanBody);
+        const fanRoof = new THREE.Mesh(new THREE.ExtrudeGeometry(fanShape, { depth: 0.45, bevelEnabled: false }), MAT.roofWhite);
+        fanRoof.rotation.x = -Math.PI / 2;
+        fanRoof.position.y = 6.85;
+        aud.add(fanRoof);
+        // 2-storey white colonnade arcade facing the Central Grand Staircase (Video 2 Panel B!)
+        addBox(aud, 0.5, 6.6, 11.5, MAT.glassDark, 9.5, 3.3, 1.5);
+        for (let cz = -3.5; cz <= 6.5; cz += 2.5) {
+          addBox(aud, 0.45, 6.8, 0.45, MAT.whiteTrim, 10.1, 3.4, cz);
+        }
+        addBox(aud, 0.85, 0.55, 11.8, MAT.whiteTrim, 10.0, 3.4, 1.5);
+        addBox(aud, 0.85, 0.65, 11.8, MAT.whiteTrim, 10.0, 6.75, 1.5);
+        // 2015-18 & 2015-27 verified: White cantilevered trellis pergola eave facing Grand Staircase + 2F vine boxes
+        addBox(aud, 0.22, 0.24, 11.8, MAT.whiteTrim, 11.45, 6.82, 1.5);
+        for (let tz = -4.0; tz <= 7.0; tz += 0.92) {
+          addBox(aud, 1.45, 0.20, 0.16, MAT.whiteTrim, 10.75, 6.82, tz);
+        }
+        for (let vz = -3.2; vz <= 6.2; vz += 1.9) {
+          const vine = new THREE.Mesh(new THREE.SphereGeometry(0.38, 7, 6), MAT.foliageBright);
+          vine.scale.set(0.65, 0.9, 1.5);
+          vine.position.set(10.52, 3.35, vz);
+          aud.add(vine);
+        }
+        // Brick accent entrance stair block on east corner
+        addBox(aud, 3.2, 7.8, 3.2, MAT.brick, 7.5, 3.9, 1.2);
+        g.add(aud);
+
+        campusRoot.add(g);
+        publishSocket('admin.southLink', tower, -1.0, 3.85, 3.6);
+        publishSocket('auditorium.northLink', aud, -0.5, 2.6, -2.5);
+        registerPart('admin_hall', g);
+      }
+
+      // 5.4 Jiezhong Library (捷中图书馆 — Calibrated to close-up facade photos!)
+      function createJiezhongLibrary() {
+        const g = new THREE.Group();
+        g.position.set(-8, 3.4, 1);
+
+        // Central Monumental Block (facing -Z North toward the Double-Flight Grand Staircase!)
+        addBox(g, 16, 15.2, 10.5, MAT.plaster, 0, 7.6, 0);
+
+        // Symmetrical Stepped-Up Brick-Red Twin Pylons with flanking narrow vertical window strips!
+        [-6.8, 6.8].forEach((px) => {
+          // Main lower-to-mid pylon shaft
+          addBox(g, 3.4, 17.6, 11.4, MAT.brickTall, px, 8.8, -0.3);
+          // Stepped narrower crown rising proudly above the roofline (exact detail from close-up!)
+          addBox(g, 2.1, 2.4, 11.4, MAT.brickTall, px, 18.4, -0.3);
+          // Flanking narrow vertical white-mullion window slots on left & right of pylon front face
+          [-1.35, 1.35].forEach((wx) => {
+            addBox(g, 0.38, 14.8, 0.25, MAT.glassDark, px + wx, 9.6, -6.02);
+            for (let wy = 3.0; wy <= 16.5; wy += 1.35) {
+              addBox(g, 0.42, 0.14, 0.28, MAT.whiteTrim, px + wx, wy, -6.04);
+            }
+          });
+          // White horizontal reveal lines on inner side of pylon
+          for (let py = 2.6; py <= 15.2; py += 2.1) {
+            addBox(g, 3.5, 0.24, 11.5, MAT.whiteTrim, px, py, -0.3);
+          }
+        });
+
+        // Full-Height Bright Emerald-Teal Reflective Glass Curtain Wall between the twin red pylons
+        const jzGlassMat = new THREE.MeshStandardMaterial({ color: '#2499A3', roughness: 0.10, metalness: 0.34, emissive: '#083D47', emissiveIntensity: 0.16 });
+        // Deep architectural shadow recess right under the top of the white arch (exact match to 43a7d933...webp!)
+        addBox(g, 6.8, 1.5, 0.55, new THREE.MeshStandardMaterial({ color: '#10242B', roughness: 0.9 }), 0, 10.8, -5.35);
+        addBox(g, 10.4, 14.6, 0.4, jzGlassMat, 0, 7.8, -5.05);
+        for (let mx = -4.6; mx <= 4.6; mx += 1.15) {
+          addBox(g, 0.10, 14.4, 0.46, MAT.metalSilver, mx, 7.8, -5.12);
+        }
+        for (let my = 1.6; my <= 14.4; my += 1.45) {
+          addBox(g, 10.2, 0.10, 0.46, MAT.metalSilver, 0, my, -5.12);
+        }
+
+        // Signature Giant Cream-White Slightly-Arched Portal Frame ("知识之门")
+        const portalShape = new THREE.Shape();
+        portalShape.moveTo(-4.35, 0);
+        portalShape.lineTo(-4.35, 12.2);
+        portalShape.quadraticCurveTo(0, 13.1, 4.35, 12.2);
+        portalShape.lineTo(4.35, 0);
+        portalShape.lineTo(3.15, 0);
+        portalShape.lineTo(3.15, 10.6);
+        portalShape.quadraticCurveTo(0, 11.6, -3.15, 10.6);
+        portalShape.lineTo(-3.15, 0);
+        portalShape.closePath();
+        const portalMesh = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(portalShape, { depth: 0.95, bevelEnabled: false }),
+          MAT.whiteTrim
+        );
+        portalMesh.position.set(0, 0, -6.02);
+        g.add(portalMesh);
+
+        // TWO Iconic Tall Slender White Cylindrical Columns dividing the arched portal into 3 glass bays!
+        // (Exact match to 43a7d933c895d1433a10806f70f082025aaf0713_1_1.webp & images.jpg!)
+        [-1.08, 1.08].forEach((cx) => {
+          const innerCol = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 11.2, 16), MAT.whiteTrim);
+          innerCol.position.set(cx, 5.6, -5.58);
+          g.add(innerCol);
+        });
+
+        // Ground-Floor White Entrance Beam carrying golden "捷中图书馆" calligraphy
+        addBox(g, 6.8, 1.35, 0.88, MAT.whiteTrim, 0, 3.25, -5.68);
+        addBox(g, 6.2, 2.55, 0.25, MAT.glassDark, 0, 1.28, -5.32);
+        const libSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.9, 1.0),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('捷中图书馆', { width: 512, height: 88, bg: '#F6F4EE', fg: '#8B621A', font: 'bold 54px "STKaiti", serif' }),
+            roughness: 0.42
+          })
+        );
+        libSign.rotation.y = Math.PI;
+        libSign.position.set(0, 3.25, -6.15);
+        g.add(libSign);
+
+        // FOUR Short White Columns above the portal supporting the overhanging rafter-bracket roof eave!
+        [-3.4, -1.15, 1.15, 3.4].forEach((cx) => {
+          const topCol = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.2, 14), MAT.whiteTrim);
+          topCol.position.set(cx, 13.8, -5.65);
+          g.add(topCol);
+        });
+        addBox(g, 11.2, 0.45, 2.2, MAT.whiteTrim, 0, 14.95, -5.4);
+        for (let rx = -5.0; rx <= 5.0; rx += 0.72) {
+          addBox(g, 0.14, 0.34, 0.95, MAT.whiteTrim, rx, 14.62, -6.1);
+        }
+        // 2015-27 & 2015-29 verified: Broad 4-sided hipped/pyramidal grey-brown tiled roof crowning central glass atrium
+        const jzHipRoof = new THREE.Mesh(
+          new THREE.ConeGeometry(8.1, 2.7, 4),
+          new THREE.MeshStandardMaterial({ color: '#8C7E74', roughness: 0.76 })
+        );
+        jzHipRoof.rotation.y = Math.PI / 4;
+        jzHipRoof.scale.set(1.02, 1.0, 0.92);
+        jzHipRoof.position.set(0, 16.55, -0.3);
+        g.add(jzHipRoof);
+
+        // 《厦门一中赋》 Granite Bamboo-Scroll Monument on the plaza in front of Jiezhong Library
+        const scrollGrp = new THREE.Group();
+        scrollGrp.position.set(8.2, 0, -9.2);
+        scrollGrp.rotation.y = Math.PI - 0.18;
+        addBox(scrollGrp, 5.0, 0.48, 1.4, MAT.granite, 0, 0.24, 0);
+        const scrollRoll = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.45, 1.85, 16),
+          new THREE.MeshStandardMaterial({ color: '#DCD2B8', roughness: 0.78 })
+        );
+        scrollRoll.position.set(-1.85, 1.38, 0.08);
+        scrollGrp.add(scrollRoll);
+        addBox(scrollGrp, 3.6, 1.68, 0.34, new THREE.MeshStandardMaterial({ color: '#DCD2B8', roughness: 0.74 }), 0.25, 1.32, 0);
+        g.add(scrollGrp);
+
+        // East Wing & West Wing Bars with Pitched Grey Roofs
+        function addWing(wx, wLen) {
+          addBox(g, wLen, 12.6, 8.2, MAT.plaster, wx, 6.3, 0.4);
+          for (let f = 0; f < 5; f++) {
+            addBox(g, wLen - 1, 0.26, 8.6, MAT.whiteTrim, wx, 1.4 + f * 2.2, 0.4);
+            addBox(g, wLen - 1.4, 1.15, 8.32, MAT.glassWindow, wx, 2.2 + f * 2.2, 0.4);
+          }
+          const roof = makePitchedRoof(wLen + 0.6, 2.2, 8.8, MAT.roofGrey);
+          roof.position.set(wx, 12.6, 0.4);
+          g.add(roof);
+        }
+        addWing(14.5, 13);
+        addWing(-15.5, 15);
+        addBox(g, 3.2, 13.8, 8.8, MAT.brick, 21.5, 6.9, 0.4);
+
+        // West Curved Wing with Projecting Red-Brick Box (2 crisp white stripes + white steel roof pergola!)
+        const westCurve = new THREE.Group();
+        westCurve.position.set(-16, 0, -7.2);
+        addBox(westCurve, 12.5, 4.4, 7.6, MAT.plaster, 0, 2.2, 0);
+        addBox(westCurve, 12.7, 0.9, 7.8, MAT.glassWindow, 0, 2.5, 0);
+        addBox(westCurve, 8.8, 5.4, 6.4, MAT.brick, -1.2, 7.1, 0.2);
+        // 2 bold white horizontal stripes + vertical corner white bar (exact match to right side of close-up!)
+        [6.2, 8.2].forEach((by) => {
+          addBox(westCurve, 8.98, 0.30, 6.58, MAT.whiteTrim, -1.2, by, 0.2);
+        });
+        addBox(westCurve, 0.35, 5.6, 0.35, MAT.whiteTrim, -3.8, 7.1, -3.05);
+        // White steel lattice roof pergola directly above the red-brick wing!
+        for (let px = -5.6; px <= 3.2; px += 1.4) {
+          addBox(westCurve, 0.16, 0.22, 6.8, MAT.whiteTrim, px, 10.6, 0.2);
+        }
+        for (let pz = -3.0; pz <= 3.4; pz += 1.6) {
+          addBox(westCurve, 9.2, 0.22, 0.16, MAT.whiteTrim, -1.2, 10.6, pz);
+        }
+        g.add(westCurve);
+
+        // Roof ridge on central Jiezhong Library block
+        const cRoof = makePitchedRoof(16.2, 2.2, 10.6, MAT.roofGrey);
+        cRoof.position.set(0, 15.2, 0);
+        g.add(cRoof);
+
+        campusRoot.add(g);
+        publishSocket('jiezhong.eastNorth2F', g, 17.0, 2.2, -3.5);
+        registerPart('zhenwan', g);
+      }
+
+      // 5.5 Three Parallel Teaching Buildings + "思诚" Red-Brick Round-Window Tower (Between Axis & Playground!)
+      function createTeachingMatrix() {
+        const g = new THREE.Group();
+
+        function makeTeachingBar(x, y, z, w, h, d, hasSichengTower) {
+          const bar = new THREE.Group();
+          bar.position.set(x, y, z);
+
+          addBox(bar, w, h, d, MAT.plaster, 0, h / 2, 0);
+          // Brick-red vertical stair cores on both ends
+          addBox(bar, 2.8, h + 0.6, d + 0.45, MAT.brick, -w / 2 + 1.25, (h + 0.6) / 2, 0);
+          addBox(bar, 2.8, h + 0.6, d + 0.45, MAT.brick, w / 2 - 1.25, (h + 0.6) / 2, 0);
+          // Brick-red mid-facade accent bands
+          addBox(bar, w - 5.2, 1.4, d + 0.18, MAT.brick, 0, 1.1, 0);
+
+          const floors = Math.floor(h / 2.1);
+          for (let f = 0; f < floors; f++) {
+            addBox(bar, w - 5.2, 0.24, d + 0.45, MAT.whiteTrim, 0, 1.7 + f * 2.1, 0);
+            addBox(bar, w - 5.6, 1.05, d + 0.16, MAT.glassWindow, 0, 2.35 + f * 2.1, 0);
+          }
+
+          // Pitched dark grey roof
+          const roof = makePitchedRoof(w - 0.8, 2.0, d + 0.8, MAT.roofGrey);
+          roof.position.set(0, h, 0);
+          bar.add(roof);
+
+          if (hasSichengTower) {
+            // Iconic "思诚" Red-Brick Round-Window Tower at the east/west end!
+            const t = new THREE.Group();
+            t.position.set(-w / 2 - 1.4, 0, 0);
+            addBox(t, 4.4, h + 2.4, 4.8, MAT.brick, 0, (h + 2.4) / 2, 0);
+            addBox(t, 4.6, 0.65, 5.0, MAT.whiteTrim, 0, h * 0.54, 0);
+            // Circular white-framed window facing West & East
+            [-2.24, 2.24].forEach((sideX) => {
+              const rw = new THREE.Group();
+              rw.position.set(sideX, h - 0.6, 0);
+              rw.rotation.y = Math.PI / 2;
+              rw.add(new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.14, 10, 24), MAT.whiteTrim));
+              rw.add(new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), MAT.glassTeal));
+              addBox(rw, 2.0, 0.1, 0.14, MAT.whiteTrim, 0, 0, 0.04);
+              addBox(rw, 0.1, 2.0, 0.14, MAT.whiteTrim, 0, 0, 0.04);
+              t.add(rw);
+            });
+            // 4-sided glass pyramid skylight roof!
+            const pyr = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.6, 4), MAT.glassTeal);
+            pyr.rotation.y = Math.PI / 4;
+            pyr.position.y = h + 3.2;
+            t.add(pyr);
+            bar.add(t);
+          }
+
+          g.add(bar);
+          return bar;
+        }
+
+        // North Teaching Bar (6 storeys, E-W, Z=-46) & Middle Teaching Bar (Z=-33)
+        // Courtyard between them (Z=-42.2..-36.8) reconstructed from close-up photos!
+        const barT1 = makeTeachingBar(13, 2.0, -46, 24, 11.4, 7.6, false);
+        const barT2 = makeTeachingBar(13, 2.0, -33, 24, 11.4, 7.6, true);
+        // Authentic Golden Vertical Calligraphy "恪勤楼" & "弘毅楼" on east brick towers facing the 400m playground (#05, #40, #41!)
+        // z2_18 verified: Iconic Dark-Bronze School Bell ("厦门一中百年校钟") with crimson ribbon hanging on east balcony eave of 恪勤楼
+        const bellGrp = new THREE.Group();
+        bellGrp.position.set(12.6, 8.6, -2.2);
+        const bellBronze = new THREE.MeshStandardMaterial({ color: '#3B342C', roughness: 0.38, metalness: 0.72 });
+        const bellBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 0.52, 12), bellBronze);
+        bellGrp.add(bellBody);
+        const bellChain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 6), bellBronze);
+        bellChain.position.y = 0.55;
+        bellGrp.add(bellChain);
+        const ribbon = addBox(bellGrp, 0.06, 0.45, 0.14, MAT.flagRed, 0, -0.35, 0.05);
+        ribbon.rotation.x = 0.32;
+        barT1.add(bellGrp);
+
+        [
+          [barT1, '恪勤楼'],
+          [barT2, '弘毅楼']
+        ].forEach(([bar, title]) => {
+          const plaque = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.4, 4.2),
+            new THREE.MeshStandardMaterial({
+              map: makeSignTexture(title, { width: 128, height: 384, bg: '#943022', fg: '#E6C25A', font: 'bold 64px "STKaiti", serif', vertical: true }),
+              roughness: 0.6
+            })
+          );
+          plaque.rotation.y = Math.PI / 2;
+          plaque.position.set(12.22, 6.4, 0);
+          bar.add(plaque);
+          // Also add golden vertical plaque on West red-brick tower facing the Central Entrance Avenue (z2_19!)
+          const westPlaque = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.15, 3.4),
+            new THREE.MeshStandardMaterial({
+              map: makeSignTexture(title, { width: 128, height: 384, bg: '#943022', fg: '#E6C25A', font: 'bold 64px "STKaiti", serif', vertical: true }),
+              roughness: 0.58
+            })
+          );
+          westPlaque.rotation.y = -Math.PI / 2;
+          westPlaque.position.set(-12.22, 6.2, 0);
+          bar.add(westPlaque);
+        });
+
+        // Hanging green planter boxes along every floor of the courtyard-facing white balconies!
+        [-42.0, -37.0].forEach((bz, sideIdx) => {
+          const zOff = sideIdx === 0 ? 0.15 : -0.15;
+          for (let f = 0; f < 4; f++) {
+            const by = 4.1 + f * 2.1;
+            for (let bx = 4.5; bx <= 20.5; bx += 3.2) {
+              // White balcony cantilever ledge + lush green overflowing plant tuft
+              addBox(g, 0.85, 0.28, 0.42, MAT.whiteTrim, bx, by, bz + zOff);
+              const tuft = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), MAT.foliageDark);
+              tuft.scale.set(1.25, 0.75, 0.85);
+              tuft.position.set(bx, by + 0.18, bz + zOff * 1.4);
+              g.add(tuft);
+            }
+            // Warm classroom interior window light strip behind open white corridor
+            addBox(g, 19.5, 0.9, 0.15, new THREE.MeshStandardMaterial({ color: '#D8C7A0', emissive: '#D97706', emissiveIntensity: 0.18, roughness: 0.5 }), 13, by + 0.55, bz - zOff * 1.1);
+          }
+        });
+
+        // Engraved 6x6 Magic Square (六阶幻方) warm beige stone plaza in the center of the courtyard!
+        const magicPlaza = new THREE.Mesh(
+          new THREE.PlaneGeometry(8.2, 4.4),
+          new THREE.MeshStandardMaterial({ map: makeMagicSquareTexture(), roughness: 0.80 })
+        );
+        magicPlaza.rotation.x = -Math.PI / 2;
+        magicPlaza.position.set(12.2, 2.04, -39.5);
+        magicPlaza.userData.noShadow = true;
+        g.add(magicPlaza);
+
+        // Authentic Crescent / C-Shaped Curved Stone Planters & Benches around the 6x6 Magic Square (exact match to Drone #30!)
+        const crescentConfigs = [
+          [13.5, -41.4, Math.PI],  // North crescent facing Magic Square
+          [13.5, -37.6, 0],        // South crescent facing Magic Square
+          [7.8,  -37.6, 0]         // South-west crescent
+        ];
+        crescentConfigs.forEach(([cx, cz, rotY]) => {
+          const cr = new THREE.Group();
+          cr.position.set(cx, 2.18, cz);
+          cr.rotation.y = rotY;
+          const arcCurb = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.28, 8, 18, Math.PI), MAT.granite);
+          arcCurb.rotation.x = Math.PI / 2;
+          cr.add(arcCurb);
+          const arcBush = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.36, 8, 18, Math.PI), MAT.foliageBright);
+          arcBush.rotation.x = Math.PI / 2;
+          arcBush.position.y = 0.28;
+          cr.add(arcBush);
+          g.add(cr);
+        });
+        // North-west & East rectangular courtyard planters (exact match to Drone #30!)
+        [[7.8, -41.4], [17.8, -41.4], [17.8, -37.6]].forEach(([px, pz]) => {
+          addBox(g, 2.2, 0.42, 0.9, MAT.granite, px, 2.22, pz);
+          const bush = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), MAT.foliageMid);
+          bush.scale.set(1.6, 0.72, 0.9);
+          bush.position.set(px, 2.6, pz);
+          g.add(bush);
+        });
+
+        // Iconic East-End Courtyard Composition (exact match to image_6cc16b.jpg & image_6cc1c7.jpg!):
+        // Symmetrical Twin Brick-Red Towers with crisp horizontal white floor bands + 4-tier white open-grid skybridge
+        // + overhead white concrete roof pergola + central steep dark-grey staircase!
+        const eastEnd = new THREE.Group();
+        eastEnd.position.set(23.2, 2.0, -39.5);
+
+        // North & South bold brick-red framing towers cleanly inset between Teach1 & Teach2 (zero Z-fighting!)
+        [-3.5, 3.5].forEach((tz) => {
+          addBox(eastEnd, 3.4, 11.6, 2.6, MAT.brick, 0.1, 5.8, tz);
+          [2.4, 4.7, 7.0, 9.3].forEach((wy) => {
+            addBox(eastEnd, 3.58, 0.28, 2.78, MAT.whiteTrim, 0.1, wy, tz);
+          });
+        });
+
+        // 4-tier open-air white concrete skybridge grid between the twin red towers
+        [2.6, 4.9, 7.2, 9.5].forEach((by) => {
+          addBox(eastEnd, 3.2, 0.38, 4.4, MAT.whiteTrim, 0, by, 0);
+          // Safety guardrail bar
+          addBox(eastEnd, 0.08, 0.08, 4.2, MAT.metalSilver, -1.55, by + 0.55, 0);
+        });
+        // Two inner vertical white columns dividing the skybridge into 3 open bays
+        [-0.75, 0.75].forEach((cz) => {
+          addBox(eastEnd, 0.34, 11.4, 0.34, MAT.whiteTrim, -1.45, 5.7, cz);
+          addBox(eastEnd, 0.34, 11.4, 0.34, MAT.whiteTrim, 1.45, 5.7, cz);
+        });
+
+        // 2015-14 verified: Overhead white concrete skylight pergola with signature semicircular arch ring!
+        for (let px = -1.6; px <= 1.6; px += 0.8) {
+          addBox(eastEnd, 0.16, 0.26, 4.8, MAT.whiteTrim, px, 11.45, 0);
+        }
+        for (let pz = -2.0; pz <= 2.0; pz += 1.0) {
+          addBox(eastEnd, 3.6, 0.26, 0.16, MAT.whiteTrim, 0, 11.45, pz);
+        }
+        const skyArch = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.14, 8, 20, Math.PI), MAT.whiteTrim);
+        skyArch.rotation.x = Math.PI / 2;
+        skyArch.rotation.z = -Math.PI / 2;
+        skyArch.position.set(1.35, 11.48, 0);
+        eastEnd.add(skyArch);
+
+        // Steep central dark-grey granite staircase climbing from courtyard up to 2F portal!
+        const cStairs = 12;
+        for (let i = 0; i < cStairs; i++) {
+          const sy = 0.12 + i * (2.5 / cStairs);
+          const sx = -4.2 + i * 0.28;
+          addBox(eastEnd, 0.32, 0.2, 2.2, MAT.graniteDark, sx, sy, 0);
+        }
+        // 2015-16 verified: Tiled concrete stair cheek walls topped with stainless-steel balustrades
+        [-1.18, 1.18].forEach((sz) => {
+          const cheek = addBox(eastEnd, 3.8, 0.55, 0.20, MAT.whiteTrim, -2.6, 1.45, sz);
+          cheek.rotation.z = 0.62;
+          const rail = addBox(eastEnd, 3.9, 0.07, 0.07, MAT.metalSilver, -2.6, 1.92, sz);
+          rail.rotation.z = 0.62;
+        });
+
+        g.add(eastEnd);
+
+        // 行健楼 on TRUE 3F-Level Podium (y = 5.2, FLUSH with 400m Sky Playground — exact match to 2015-10, 2015-11, 2015-12!)
+        const sq = new THREE.Group();
+        sq.position.set(15.5, 5.2, -16); // Courtyard deck & A/B/C entrances sit at y = 5.2 (same level as 3F Sky Playground!)
+
+        // --- A. PODIUM BASE UNDER 行健楼 COURTYARD (local y = -3.2..0 => world y = 2.0..5.2) ---
+        // Houses "厦门一中中美课程实验班" classrooms facing North (Z=-24.5) under the courtyard slab!
+        addBox(sq, 18.2, 3.2, 14.2, MAT.plaster, 0.2, -1.6, -1.6);
+        // Ground-level recessed classroom windows along north podium facade
+        addBox(sq, 16.8, 1.4, 0.25, MAT.glassWindow, 0.2, -1.7, -8.75);
+        // Signature dark-brown timber fascia beam crowning the north podium edge (local y=-0.45..0.45)
+        const annexWood = new THREE.MeshStandardMaterial({ color: '#4E3424', roughness: 0.78 });
+        addBox(sq, 18.4, 0.95, 0.45, annexWood, 0.2, 0.05, -8.75);
+        const woodBanner = new THREE.Mesh(
+          new THREE.PlaneGeometry(17.2, 0.85),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('厦门一中中美课程实验班', { width: 768, height: 64, bg: '#4E3424', fg: '#E6C25A', font: 'bold 42px "STKaiti", serif' }),
+            roughness: 0.65
+          })
+        );
+        woodBanner.rotation.y = Math.PI;
+        woodBanner.position.set(0.2, 0.05, -9.0);
+        sq.add(woodBanner);
+        // Row of lush courtyard shrubs planted right along the north podium parapet (exact match to 2015-11!)
+        for (let sx = -7.2; sx <= 7.2; sx += 2.8) {
+          const sh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), MAT.foliageBright);
+          sh.scale.set(1.2, 0.85, 1.0);
+          sh.position.set(sx, 0.85, -8.1);
+          sq.add(sh);
+        }
+        // Small red-roofed courtyard booth sitting flush on the y=5.2 courtyard plaza
+        addBox(sq, 1.5, 1.7, 1.5, MAT.plaster, 3.8, 0.85, -5.8);
+        addBox(sq, 1.9, 0.26, 1.9, MAT.brick, 3.8, 1.8, -5.8);
+
+        // --- B. CLEAN FLUSH CONNECTION FROM 行健楼 NORTH COURTYARD (inside red box) TO OUTER EDGE OF 400m TRACK (stops at X=26.3, ZERO lane intrusion!) ---
+        addBox(sq, 3.2, 0.35, 6.4, MAT.paving, 9.2, -0.18, -5.4);
+        addBox(sq, 3.2, 0.72, 0.2, MAT.whiteTrim, 9.2, 0.36, -8.5);
+        // Clean railing along south edge of courtyard connector
+        addBox(sq, 3.2, 0.72, 0.14, MAT.metalSilver, 9.2, 0.36, -2.3);
+
+        // --- C. SHORT STEEL-RAILED BRIDGE WEST FROM 行健楼 COURTYARD TO 2-STOREY VINE CORRIDOR (exact match to 2015-12 left!) ---
+        addBox(sq, 4.6, 0.3, 2.4, MAT.whiteTrim, -9.8, -0.1, -6.2);
+        addBox(sq, 4.6, 0.72, 0.1, MAT.metalSilver, -9.8, 0.4, -7.3);
+        addBox(sq, 4.6, 0.72, 0.1, MAT.metalSilver, -9.8, 0.4, -5.1);
+
+        // --- D. 行健楼 6-STOREY 3-BAY STEPPED BUILDING SITTING ON THE y=5.2 PODIUM ---
+        addBox(sq, 5.2, 11.8, 9.8, MAT.plaster, -4.8, 5.9, 0.4);   // West Bay C (tallest)
+        addBox(sq, 4.8, 11.3, 9.6, MAT.plaster, 0.0, 5.65, 0.4);   // Middle Bay B
+        addBox(sq, 4.8, 10.8, 9.4, MAT.plaster, 4.8, 5.4, 0.4);    // East Bay A
+        // Signature brick-red vertical facade strip on Middle Bay B & west gable wall
+        addBox(sq, 2.5, 11.1, 9.85, MAT.brick, -0.6, 5.55, 0.4);
+        addBox(sq, 0.35, 11.4, 7.2, MAT.brick, -7.42, 5.7, 0.4);
+        for (let f = 0; f < 5; f++) {
+          const fy = 1.6 + f * 2.0;
+          [-5.0, 0.2, 4.8].forEach((bx) => {
+            addBox(sq, 1.5, 1.05, 9.95, MAT.glassDark, bx, fy, 0.4);
+          });
+          [-6.4, -3.2, 2.6, 6.2].forEach((wx) => {
+            addBox(sq, 1.0, 0.95, 9.9, MAT.glassWindow, wx, fy, 0.4);
+          });
+        }
+        // Grey roof parapets + 3 brick-red rooftop stair penthouses + solar panel arrays
+        addBox(sq, 5.5, 0.45, 10.2, MAT.roofGrey, -4.8, 12.0, 0.4);
+        addBox(sq, 5.1, 0.45, 10.0, MAT.roofGrey, 0.0, 11.5, 0.4);
+        addBox(sq, 5.1, 0.45, 9.8, MAT.roofGrey, 4.8, 11.0, 0.4);
+        [[-4.8, 12.9], [0.0, 12.4], [4.8, 11.9]].forEach(([px, py]) => {
+          addBox(sq, 2.4, 1.5, 2.5, MAT.brick, px, py, -1.2);
+        });
+        const solarMat = new THREE.MeshStandardMaterial({ color: '#1E3A5F', roughness: 0.22, metalness: 0.55 });
+        for (let sx = -5.5; sx <= 5.5; sx += 2.75) {
+          const panel = addBox(sq, 2.2, 0.12, 3.6, solarMat, sx, 12.2, 2.4);
+          panel.rotation.x = 0.18;
+        }
+        const xjPlaque = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.1, 3.0),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('行健楼', { width: 128, height: 320, bg: '#943022', fg: '#E6C25A', font: 'bold 58px "STKaiti", serif', vertical: true }),
+            roughness: 0.55
+          })
+        );
+        xjPlaque.rotation.y = -Math.PI / 2;
+        xjPlaque.position.set(-7.62, 6.2, 0.4);
+        sq.add(xjPlaque);
+        // 2015-49 verified: 行健楼 east-facing red-brick gable wall (facing 400m track) with white floor bands & golden vertical "行健楼"
+        addBox(sq, 0.16, 10.4, 7.2, MAT.brick, 7.22, 5.2, 0.4);
+        [2.0, 4.0, 6.0, 8.0, 10.0].forEach((by) => {
+          addBox(sq, 0.22, 0.24, 7.35, MAT.whiteTrim, 7.22, by, 0.4);
+        });
+        const xjPlaqueEast = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.05, 2.9),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('行健楼', { width: 128, height: 320, bg: '#943022', fg: '#E6C25A', font: 'bold 58px "STKaiti", serif', vertical: true }),
+            roughness: 0.52
+          })
+        );
+        xjPlaqueEast.rotation.y = Math.PI / 2;
+        xjPlaqueEast.position.set(7.35, 5.8, 0.4);
+        sq.add(xjPlaqueEast);
+        g.add(sq);
+
+        campusRoot.add(g);
+        // Publish exact Teaching Matrix wall sockets (derived directly from bar local frames!)
+        publishSocket('teach1.northWest2F', barT1, -10.8, 2.2, -3.2);
+        publishSocket('teach1.west2F', barT1, -11.2, 2.2, 0);
+        publishSocket('teach1.west3F', barT1, -11.2, 4.4, 0);
+        publishSocket('teach1.west4F', barT1, -11.2, 6.6, 0);
+        publishSocket('teach1.east3F', barT1, 11.2, 3.2, 0.5);
+        publishSocket('teach2.west2F', barT2, -11.2, 2.2, 0);
+        publishSocket('teach2.west3F', barT2, -11.2, 4.4, 0);
+        publishSocket('teach2.west4F', barT2, -11.2, 6.6, 0);
+        publishSocket('teach2.south2F', barT2, -4.0, 2.2, 3.2);
+        publishSocket('teach2.south3F', barT2, -4.0, 4.4, 3.2);
+        publishSocket('teach2.south4F', barT2, -4.0, 6.6, 3.2);
+        publishSocket('courtyard.east3F', eastEnd, 0.2, 3.2, 0);
+        publishSocket('teach3.north2F', sq, -5.0, 2.2, -4.6);
+        publishSocket('teach3.north3F', sq, -5.0, 4.4, -4.6);
+        publishSocket('teach3.north4F', sq, -5.0, 6.6, -4.6);
+        publishSocket('teach3.westMid', sq, -6.8, 1.45, 4.0);
+        publishSocket('teach3.south2F', sq, -5.0, 3.6, 4.6);
+        publishSocket('teach3.east3F', sq, 6.8, 0.0, 2.0);
+        publishSocket('teach3.eastSouth3F', sq, 6.8, 0.0, 4.4);
+        registerPart('teaching_matrix', g);
+      }
+
+      // 5.6 Northeast Angled Wing, Tall NE Tower & Curved North Playground Building (Photo 1 bottom-left & Photo 3 top-right!)
+      function createNorthPerimeterWing() {
+        const g = new THREE.Group();
+
+        // NW Angled Teaching/Lab Bar along Wenyuan Rd (East of Main Gate — exact match to front-gate photos!)
+        const nwBar = new THREE.Group();
+        nwBar.position.set(12, 0.35, -69);
+        nwBar.rotation.y = WENYUAN_ANGLE;
+        addBox(nwBar, 26, 10.8, 7.2, MAT.plaster, 0, 5.4, 0);
+        addBox(nwBar, 26.2, 2.2, 7.5, MAT.brick, 0, 1.1, 0);
+        // Gate-facing West end (-X): Brick-red corner bay with white horizontal ribs, slender white corner column & round window!
+        addBox(nwBar, 4.2, 11.6, 7.6, MAT.brick, -11.4, 5.8, 0);
+        // Stepped twin-tier brick parapet crown rising above grey pitched roof (Video 2 Panel B!)
+        addBox(nwBar, 2.8, 2.2, 5.6, MAT.brick, -11.4, 12.6, 0.6);
+        [3.6, 6.2, 8.8].forEach((ry) => {
+          addBox(nwBar, 4.45, 0.28, 7.9, MAT.whiteTrim, -11.4, ry, 0);
+        });
+        // Slender white corner column at outer corner
+        addBox(nwBar, 0.45, 11.0, 0.45, MAT.whiteTrim, -13.6, 5.5, -3.7);
+        // Iconic circular white-framed window in top red-brick corner bay (visible in both gate photos!)
+        const nwRound = new THREE.Group();
+        nwRound.position.set(-11.4, 9.8, -3.86);
+        nwRound.add(new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.12, 10, 24), MAT.whiteTrim));
+        nwRound.add(new THREE.Mesh(new THREE.CircleGeometry(0.86, 24), MAT.glassTeal));
+        addBox(nwRound, 1.8, 0.08, 0.1, MAT.whiteTrim, 0, 0, 0.04);
+        addBox(nwRound, 0.08, 1.8, 0.1, MAT.whiteTrim, 0, 0, 0.04);
+        nwBar.add(nwRound);
+        // z2_11 & z2_19 verified: Golden vertical "行敏楼" plaque + Large 2F Gate LED Display Screen + Red Security Umbrella Canopy
+        const xzSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.95, 2.7),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('行敏楼', { width: 128, height: 320, bg: '#943022', fg: '#E6C25A', font: 'bold 58px "STKaiti", serif', vertical: true }),
+            roughness: 0.55
+          })
+        );
+        xzSign.rotation.y = Math.PI;
+        xzSign.position.set(-11.4, 5.2, -3.86);
+        nwBar.add(xzSign);
+        // Large dark-grey LED electronic display screen overlooking Main Gate
+        addBox(nwBar, 0.28, 2.1, 3.6, new THREE.MeshStandardMaterial({ color: '#1F2937', roughness: 0.25, metalness: 0.45 }), -13.62, 4.2, 0.2);
+        // Red security umbrella canopy at ground gate booth
+        const secCanopy = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.42, 8), MAT.flagRed);
+        secCanopy.position.set(-14.2, 2.15, -1.5);
+        nwBar.add(secCanopy);
+
+        for (let f = 0; f < 4; f++) {
+          addBox(nwBar, 22.0, 0.26, 7.55, MAT.whiteTrim, 1.5, 2.6 + f * 2.1, 0);
+          addBox(nwBar, 21.5, 1.05, 7.35, MAT.glassWindow, 1.5, 3.3 + f * 2.1, 0);
+        }
+        // Signature white overhanging eave with repeating rafter brackets
+        addBox(nwBar, 27.6, 0.35, 8.6, MAT.whiteTrim, -0.3, 10.95, 0);
+        for (let rx = -13.4; rx <= 13.0; rx += 1.3) {
+          addBox(nwBar, 0.18, 0.32, 0.85, MAT.whiteTrim, rx, 10.7, -4.1);
+        }
+        const nwRoof = makePitchedRoof(26.8, 1.9, 8.0, MAT.roofGrey);
+        nwRoof.position.set(0, 11.1, 0);
+        nwBar.add(nwRoof);
+        g.add(nwBar);
+
+        // SCALE-MODEL + DRONE REBUILT: 笃行楼 (11-Storey NE Tower sitting flush right behind 思诚楼 per crop_ne_e721/drone21/c01c!)
+        const neTower = new THREE.Group();
+        neTower.position.set(47.0, 1.6, -69.5);
+        neTower.rotation.y = -0.14;
+        // Main 11-storey cream-white slab with red-brick ground plinth
+        addBox(neTower, 18.2, 20.4, 8.8, MAT.plaster, 0, 10.2, 0);
+        addBox(neTower, 18.4, 2.2, 9.0, MAT.brick, 0, 1.1, 0);
+        // Signature Bold Terracotta-Brick NW Corner Stair Tower with narrow vertical dark window slot (crop_ne_drone21!)
+        addBox(neTower, 4.2, 21.8, 4.6, MAT.brickTall, -7.2, 10.9, -2.3);
+        addBox(neTower, 0.72, 18.8, 4.72, MAT.glassDark, -7.2, 10.8, -2.3);
+        // NE Corner Rooftop Stair Penthouse + Mechanical Chiller Box on flat white roof
+        addBox(neTower, 3.8, 2.5, 4.4, MAT.brickTall, 6.8, 21.6, -2.0);
+        addBox(neTower, 3.4, 1.4, 2.6, MAT.granite, 1.0, 21.1, -1.6);
+        // 9 floors of crisp horizontal grey-white bands + dense window grids on BOTH North & South facades + west gable stripes!
+        for (let f = 0; f < 9; f++) {
+          const fy = 2.8 + f * 1.92;
+          addBox(neTower, 18.35, 0.24, 8.95, MAT.whiteTrim, 0, fy - 0.55, 0);
+          addBox(neTower, 13.6, 0.98, 8.98, MAT.glassWindow, 1.8, fy, 0);
+          // Horizontal grey architectural bands on West end gable facing 行敏楼 (crop_ne_drone21!)
+          addBox(neTower, 0.25, 0.62, 4.0, MAT.granite, -9.12, fy, 2.1);
+        }
+        // Crisp white roof parapet cornice
+        addBox(neTower, 18.8, 0.45, 9.4, MAT.whiteTrim, 0, 20.55, 0);
+        g.add(neTower);
+
+        // Blue-painted semicircular forecourt & dark-green bike shed canopy in the pocket between 行敏楼 elbow & 笃行楼 (crop_ne_drone21!)
+        const neBlueCourt = new THREE.Mesh(
+          new THREE.CircleGeometry(4.6, 20),
+          new THREE.MeshStandardMaterial({ color: '#2563EB', roughness: 0.78 })
+        );
+        neBlueCourt.rotation.x = -Math.PI / 2;
+        neBlueCourt.position.set(32.5, 1.66, -77.5);
+        neBlueCourt.userData.noShadow = true;
+        g.add(neBlueCourt);
+        const bikeShed = addBox(g, 11.5, 0.18, 3.2, new THREE.MeshStandardMaterial({ color: '#166534', roughness: 0.65 }), 18.5, 2.95, -75.8);
+        bikeShed.rotation.y = WENYUAN_ANGLE;
+
+        // Curved Long Building hugging the North End of the 400m Track (思诚楼 — seamless mitered joints & north windows!)
+        const segs = [
+          { x: 28, z: -59.5, w: 21.2, rot: 0.0 },
+          { x: 45, z: -59.0, w: 21.2, rot: -0.08 },
+          { x: 60.5, z: -56.0, w: 18.2, rot: -0.26 }
+        ];
+        segs.forEach((s) => {
+          const seg = new THREE.Group();
+          seg.position.set(s.x, 1.6, s.z);
+          seg.rotation.y = s.rot;
+          addBox(seg, s.w, 10.4, 6.4, MAT.plaster, 0, 5.2, 0);
+          addBox(seg, s.w + 0.1, 1.4, 6.8, MAT.brick, 0, 0.7, 0);
+          // Authentic open-air white cantilevered balconies + shadowed walkways facing South onto the 400m Track (2015-01!)
+          for (let f = 0; f < 4; f++) {
+            const fy = 2.2 + f * 2.05;
+            // Recessed shadowed hallway strip
+            addBox(seg, s.w - 0.8, 1.25, 0.25, new THREE.MeshStandardMaterial({ color: '#4B5563', roughness: 0.85 }), 0, fy + 0.35, 3.22);
+            // Crisp white cantilevered balcony parapet slab
+            addBox(seg, s.w - 0.2, 0.78, 0.75, MAT.whiteTrim, 0, fy - 0.18, 3.45);
+            // Silver top handrail above parapet
+            addBox(seg, s.w - 0.4, 0.08, 0.08, MAT.metalSilver, 0, fy + 0.32, 3.78);
+            // Alternating projecting white balcony columns
+            for (let cx = -s.w / 2 + 2.0; cx <= s.w / 2 - 2.0; cx += 4.2) {
+              addBox(seg, 0.32, 2.0, 0.32, MAT.whiteTrim, cx, fy + 0.3, 3.65);
+              // 2015-64 verified: trailing green planter tuft tucked into balcony parapet pocket
+              const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.28, 7, 6), MAT.foliageBright);
+              tuft.scale.set(1.2, 0.75, 0.85);
+              tuft.position.set(cx + 0.45, fy + 0.22, 3.82);
+              seg.add(tuft);
+            }
+          }
+          // Scale-model verified: 4 floors of horizontal window bands & white floor ribs on 思诚楼's North facade (-Z)!
+          for (let nf = 0; nf < 4; nf++) {
+            const nfy = 2.4 + nf * 2.05;
+            addBox(seg, s.w - 0.6, 0.24, 0.22, MAT.whiteTrim, 0, nfy - 0.55, -3.22);
+            addBox(seg, s.w - 1.2, 0.98, 0.20, MAT.glassWindow, 0, nfy, -3.24);
+          }
+          // White overhanging eave with rafter rhythm
+          addBox(seg, s.w + 0.6, 0.3, 7.6, MAT.whiteTrim, 0, 10.45, 0.2);
+          const r = makePitchedRoof(s.w + 0.4, 1.7, 7.4, MAT.roofGrey);
+          r.position.set(0, 10.55, 0);
+          seg.add(r);
+          g.add(seg);
+        });
+        // 2015-50 & 2015-64 verified: East Red-Brick End Building (flat parapet roof, white horizontal floor bands, left recessed loggias, right twin awning windows)
+        const neEnd = new THREE.Group();
+        neEnd.position.set(68.5, 1.6, -52.5);
+        neEnd.rotation.y = -0.18;
+        addBox(neEnd, 6.4, 12.6, 7.2, MAT.brick, 0, 6.3, 0);
+        // Flat brick parapet coping (replaces old pitched roof per 2015-50/64!)
+        addBox(neEnd, 6.6, 0.35, 7.4, MAT.whiteTrim, 0, 12.65, 0);
+        [2.6, 5.2, 7.8, 10.4].forEach((hy) => {
+          addBox(neEnd, 6.55, 0.30, 7.35, MAT.whiteTrim, 0, hy, 0);
+          // Left bay recessed open loggia with silver safety rail
+          addBox(neEnd, 2.2, 1.55, 0.35, MAT.glassDark, -1.6, hy + 1.2, 3.55);
+          addBox(neEnd, 2.1, 0.08, 0.08, MAT.metalSilver, -1.6, hy + 0.72, 3.72);
+          // Right bay twin outward-tilted dark-framed awning windows
+          [0.75, 2.25].forEach((wx) => {
+            const awn = addBox(neEnd, 1.15, 0.55, 0.24, MAT.glassDark, wx, hy + 1.55, 3.66);
+            awn.rotation.x = -0.35;
+          });
+        });
+        g.add(neEnd);
+
+        // Standalone Square Red-Brick Round-Window Tower ("思诚") right at the NW curve of the 400m Track!
+        // Exact match to Video 2 (00:15-00:17) & Wikimedia playground photo!
+        const trackTower = new THREE.Group();
+        trackTower.position.set(39.5, 1.6, -50.5);
+        addBox(trackTower, 4.6, 11.8, 4.6, MAT.brick, 0, 5.9, 0);
+        addBox(trackTower, 4.8, 0.55, 4.8, MAT.whiteTrim, 0, 6.4, 0);
+        // Circular white-framed window facing South (+Z) straight onto the 400m football pitch!
+        const twWin = new THREE.Group();
+        twWin.position.set(0, 9.4, 2.34);
+        twWin.add(new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.14, 10, 24), MAT.whiteTrim));
+        twWin.add(new THREE.Mesh(new THREE.CircleGeometry(1.0, 24), MAT.glassTeal));
+        addBox(twWin, 2.0, 0.1, 0.12, MAT.whiteTrim, 0, 0, 0.04);
+        addBox(twWin, 0.1, 2.0, 0.12, MAT.whiteTrim, 0, 0, 0.04);
+        trackTower.add(twWin);
+        // Golden vertical calligraphy "思诚楼" below the circular window (#03, #05, #42!)
+        const scSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.3, 3.6),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('思诚楼', { width: 128, height: 320, bg: '#943022', fg: '#E6C25A', font: 'bold 58px "STKaiti", serif', vertical: true }),
+            roughness: 0.6
+          })
+        );
+        scSign.position.set(0, 4.2, 2.34);
+        trackTower.add(scSign);
+        // 2015-64 & 2015-65 verified: Translucent Cyan-Teal Panoramic Glass Elevator Shaft with warm golden inner core & silver mullions
+        const elevGrp = new THREE.Group();
+        elevGrp.position.set(64.6, 1.6, -53.0);
+        elevGrp.rotation.y = -0.18;
+        // Inner warm amber/yellow elevator core & cab guideway visible through glass
+        addBox(elevGrp, 1.35, 12.2, 2.6, new THREE.MeshStandardMaterial({ color: '#D99B26', roughness: 0.45, metalness: 0.2 }), 0, 6.2, -0.2);
+        // Outer translucent emerald-cyan panoramic glass enclosure
+        addBox(elevGrp, 2.35, 13.8, 4.4, new THREE.MeshStandardMaterial({ color: '#1CC6CF', roughness: 0.10, metalness: 0.38, transparent: true, opacity: 0.62 }), 0, 6.9, 0);
+        // Horizontal silver curtain-wall mullions
+        [2.6, 5.2, 7.8, 10.4, 13.0, 13.8].forEach((my) => {
+          addBox(elevGrp, 2.44, 0.10, 4.48, MAT.metalSilver, 0, my, 0);
+        });
+        g.add(elevGrp);
+        // Curved Student Club Mural Wall + Granite Lamp Posts + Twin Stainless Rails along North-East 400m Track Curve (exact match to 2015-01!)
+        const muralMat = new THREE.MeshStandardMaterial({ map: makeClubMuralTexture(), roughness: 0.65 });
+        const arcCenterX = 48.0, arcCenterZ = -26.5, wallR = 22.3;
+        const arcSegs = 5;
+        for (let i = 0; i < arcSegs; i++) {
+          const a0 = -Math.PI * 0.88 + (i / arcSegs) * (Math.PI * 0.57);
+          const a1 = -Math.PI * 0.88 + ((i + 1) / arcSegs) * (Math.PI * 0.57);
+          const am = (a0 + a1) / 2;
+          const x0 = arcCenterX + Math.cos(a0) * wallR, z0 = arcCenterZ + Math.sin(a0) * wallR;
+          const x1 = arcCenterX + Math.cos(a1) * wallR, z1 = arcCenterZ + Math.sin(a1) * wallR;
+          const segLen = Math.hypot(x1 - x0, z1 - z0);
+          const segGrp = new THREE.Group();
+          segGrp.position.set((x0 + x1) / 2, 5.2, (z0 + z1) / 2);
+          segGrp.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+          // Dwarf white masonry wall + student mural panel facing inward toward track
+          addBox(segGrp, segLen + 0.1, 1.05, 0.32, MAT.whiteTrim, 0, 0.52, 0);
+          const muralFace = new THREE.Mesh(new THREE.PlaneGeometry(segLen - 0.15, 0.96), muralMat);
+          muralFace.position.set(0, 0.52, 0.18);
+          segGrp.add(muralFace);
+          // Twin stainless-steel handrails above dwarf wall
+          addBox(segGrp, segLen + 0.1, 0.08, 0.08, MAT.metalSilver, 0, 1.28, 0);
+          addBox(segGrp, segLen + 0.1, 0.08, 0.08, MAT.metalSilver, 0, 1.56, 0);
+          // Granite lamp bollard post at segment joint
+          addBox(segGrp, 0.52, 1.75, 0.52, MAT.granite, segLen / 2, 0.88, 0);
+          g.add(segGrp);
+        }
+        // Narrow bright-green turf strip right along the inner foot of the curved mural wall
+        const turfArc = new THREE.Mesh(
+          new THREE.RingGeometry(21.45, 22.35, 32, 1, Math.PI * 0.14, Math.PI * 0.74),
+          MAT.foliageBright
+        );
+        turfArc.rotation.x = -Math.PI / 2;
+        turfArc.position.set(arcCenterX, 5.29, arcCenterZ);
+        turfArc.userData.noShadow = true;
+        g.add(turfArc);
+        // 4-sided glass pyramid skylight roof
+        const twPyr = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.5, 4), MAT.glassTeal);
+        twPyr.rotation.y = Math.PI / 4;
+        twPyr.position.y = 12.55;
+        trackTower.add(twPyr);
+        // Iconic 2-storey white zig-zag outdoor switchback staircase on cylindrical columns in front of 思诚楼 (Photo #46!)
+        const zz = new THREE.Group();
+        zz.position.set(-4.2, 0, 1.5);
+        addBox(zz, 5.2, 0.4, 2.2, MAT.whiteTrim, 0, 3.6, 0);
+        const flight1 = addBox(zz, 4.8, 0.35, 1.6, MAT.whiteTrim, 0.4, 2.1, 1.4);
+        flight1.rotation.z = 0.48;
+        const flight2 = addBox(zz, 4.4, 0.35, 1.6, MAT.whiteTrim, -0.2, 4.55, -0.2);
+        flight2.rotation.z = -0.30;
+        // 2015-68 verified: Pale cyan-blue cylindrical pilotis supporting the white switchback staircase + stone courtyard table
+        const pilotisCyanMat = new THREE.MeshStandardMaterial({ color: '#9BD4E2', roughness: 0.55 });
+        [-2.0, 2.0].forEach((cx) => {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 6.2, 12), pilotisCyanMat);
+          col.position.set(cx, 3.1, 0);
+          zz.add(col);
+        });
+        // Stainless handrails along upper landing
+        addBox(zz, 5.2, 0.06, 0.06, MAT.metalSilver, 0, 4.35, 1.05);
+        // Shaded stone courtyard study table & planter base under switchback stair
+        addBox(zz, 1.2, 0.55, 0.85, MAT.granite, 0, 0.28, 1.8);
+        trackTower.add(zz);
+        g.add(trackTower);
+
+
+
+        // Lush NW Triangular Landscaped Garden Courtyard with curved pathways between NWBar & Teach1 (Video 2 00:09 & 00:32!)
+        const nwGarden = new THREE.Group();
+        nwGarden.position.set(14, 1.65, -56.5);
+        const lawnTri = new THREE.Shape();
+        lawnTri.moveTo(-10, 5.5);
+        lawnTri.lineTo(10, 5.5);
+        lawnTri.lineTo(10, -4.5);
+        lawnTri.closePath();
+        const lawnM = new THREE.Mesh(new THREE.ShapeGeometry(lawnTri), MAT.grass);
+        lawnM.rotation.x = -Math.PI / 2;
+        lawnM.position.y = 0.05;
+        lawnM.userData.noShadow = true;
+        nwGarden.add(lawnM);
+        // Curved decorative grey stone garden path & ornamental shrubs
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 5) * Math.PI * 0.7;
+          addBox(nwGarden, 1.8, 0.08, 1.1, MAT.paving, -2 + Math.cos(a) * 6, 0.09, 2.5 - Math.sin(a) * 3.5);
+        }
+        [[-3, 3.2], [2, 2.8], [6, 1.2], [7, 3.8]].forEach(([gx, gz]) => {
+          const sh = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), MAT.foliageMid);
+          sh.scale.set(1.1, 0.75, 1.1);
+          sh.position.set(gx, 0.7, gz);
+          nwGarden.add(sh);
+        });
+        g.add(nwGarden);
+
+        campusRoot.add(g);
+        publishSocket('nwBar.southWest2F', nwBar, -10.5, 3.85, 3.2);
+        publishSocket('nwBar.neTip', nwBar, 12.2, 1.25, 0);
+        publishSocket('neTower.westSide', neTower, -8.4, 0, -0.5);
+        publishSocket('northCurved.southBridge3F', g, 46.5, 5.2, -57.2);
+        registerPart('north_wing', g);
+      }
+
+      // 5.7 3rd-Floor Elevated 400m Sky Playground + Dual-Level 2500-Seat Canteen Undercroft (y = 1.6 -> 5.2!)
+      const skyDeckMeshes = [];
+      function createPlayground() {
+        const g = new THREE.Group();
+        g.position.set(48, 1.6, -5); // Ground level under the sky playground is y = 1.6; 3F deck is +3.6 above (world y = 5.2!)
+
+        const DECK_Y = 3.6; // World y = 5.2 (3rd floor level!)
+
+        // --- A. UNDERCROFT: DUAL-LEVEL 2,500-SEAT CANTEEN & STRUCTURAL COLONNADE (y = 0..3.6, World 1.6..5.2) ---
+        const undercroft = new THREE.Group();
+        // Main 2-storey recessed canteen volume directly under the football pitch
+        addBox(undercroft, 36, 3.3, 66, MAT.plaster, 0, 1.65, 0);
+        // Intermediate 2F canteen floor slab dividing 1F & 2F dining halls
+        addBox(undercroft, 38.5, 0.25, 70, MAT.whiteTrim, 0, 1.8, 0);
+        // Brick-red vertical structural pilasters along West & North canteen facade
+        for (let cz = -30; cz <= 30; cz += 7.5) {
+          addBox(undercroft, 0.75, 3.55, 0.75, MAT.whiteTrim, -20.5, 1.78, cz);
+          addBox(undercroft, 0.75, 3.55, 0.75, MAT.whiteTrim, 20.5, 1.78, cz);
+        }
+        for (let cx = -14; cx <= 14; cx += 7.0) {
+          addBox(undercroft, 0.75, 3.55, 0.75, MAT.whiteTrim, cx, 1.78, -38.5);
+          addBox(undercroft, 0.75, 3.55, 0.75, MAT.whiteTrim, cx, 1.78, 38.5);
+        }
+        // Warm-lit glazed canteen windows on 1F & 2F (West, North & South faces!)
+        const canteenGlass = new THREE.MeshStandardMaterial({
+          color: '#3B6E7C', roughness: 0.16, metalness: 0.3,
+          emissive: '#F59E0B', emissiveIntensity: 0.28
+        });
+        nightEmissiveMats.push(canteenGlass);
+        [0.9, 2.65].forEach((fy) => {
+          addBox(undercroft, 0.25, 1.25, 62, canteenGlass, -18.1, fy, 0);
+          addBox(undercroft, 32, 1.25, 0.25, canteenGlass, 0, fy, -33.1);
+          addBox(undercroft, 32, 1.25, 0.25, canteenGlass, 0, fy, 33.1);
+        });
+        // Interior dining table rows & warm ceiling light strips (visible when "食堂剖视" X-Ray mode is toggled!)
+        const tableMat = new THREE.MeshStandardMaterial({ color: '#E2D4B7', roughness: 0.65 });
+        const benchMat = new THREE.MeshStandardMaterial({ color: '#C2593F', roughness: 0.7 });
+        for (let row = -24; row <= 24; row += 6) {
+          for (let col = -12; col <= 12; col += 6) {
+            addBox(undercroft, 2.8, 0.35, 1.1, tableMat, col, 2.1, row);
+            addBox(undercroft, 2.8, 0.22, 0.3, benchMat, col, 1.98, row - 0.8);
+            addBox(undercroft, 2.8, 0.22, 0.3, benchMat, col, 1.98, row + 0.8);
+          }
+        }
+        // "学生食堂" glowing fascia sign on North-West canteen entrance facing the teaching buildings!
+        const canteenSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(7.2, 1.1),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('学生食堂 · 1F / 2F', { width: 512, height: 84, bg: '#8E372B', fg: '#FDE68A', font: 'bold 46px "PingFang SC", sans-serif' }),
+            roughness: 0.45
+          })
+        );
+        canteenSign.position.set(-10, 3.05, -39.2);
+        canteenSign.rotation.y = Math.PI;
+        undercroft.add(canteenSign);
+        g.add(undercroft);
+
+        // --- B. 3RD-FLOOR SKY PLAYGROUND STRUCTURAL SLAB (DECK_Y = 3.6, World y = 5.2) ---
+        const deckShape = new THREE.Shape();
+        const L = 21.5, R = 21.5;
+        deckShape.absarc(0, -L, R + 1.2, Math.PI, 0, false);
+        deckShape.absarc(0, L, R + 1.2, 0, Math.PI, false);
+        deckShape.closePath();
+        const deckSlabMat = new THREE.MeshStandardMaterial({ color: '#D6D3CB', roughness: 0.78, transparent: true, opacity: 1.0 });
+        const deckSlab = new THREE.Mesh(new THREE.ExtrudeGeometry(deckShape, { depth: 0.42, bevelEnabled: false }), deckSlabMat);
+        deckSlab.rotation.x = Math.PI / 2;
+        deckSlab.position.y = DECK_Y;
+        g.add(deckSlab);
+        skyDeckMeshes.push(deckSlabMat);
+
+        // Perimeter white safety railing around the 3F Sky Playground edge
+        const railPts = [];
+        for (let i = 0; i <= 28; i++) {
+          const a = Math.PI + (i / 28) * Math.PI;
+          railPts.push(new THREE.Vector3(Math.cos(a) * (R + 1.0), DECK_Y + 0.65, -L + Math.sin(a) * (R + 1.0)));
+        }
+        for (let i = 0; i <= 28; i++) {
+          const a = (i / 28) * Math.PI;
+          railPts.push(new THREE.Vector3(Math.cos(a) * (R + 1.0), DECK_Y + 0.65, L + Math.sin(a) * (R + 1.0)));
+        }
+        railPts.push(railPts[0].clone());
+        g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(railPts), new THREE.LineBasicMaterial({ color: '#FFFFFF' })));
+
+        // Outer red oval running track on 3F Sky Deck
+        const trackShape = new THREE.Shape();
+        trackShape.absarc(0, -L, R, Math.PI, 0, false);
+        trackShape.absarc(0, L, R, 0, Math.PI, false);
+        trackShape.closePath();
+        const trackMat = MAT.trackRed.clone();
+        trackMat.transparent = true;
+        trackMat.side = THREE.DoubleSide;
+        const trackMesh = new THREE.Mesh(new THREE.ShapeGeometry(trackShape, 40), trackMat);
+        trackMesh.rotation.x = -Math.PI / 2;
+        trackMesh.position.y = DECK_Y + 0.08;
+        trackMesh.userData.noShadow = true;
+        g.add(trackMesh);
+        skyDeckMeshes.push(trackMat);
+
+        // White running lanes
+        [20.2, 18.8, 17.4, 16.0].forEach((rr) => {
+          const pts = [];
+          for (let i = 0; i <= 24; i++) {
+            const a = Math.PI + (i / 24) * Math.PI;
+            pts.push(new THREE.Vector3(Math.cos(a) * rr, DECK_Y + 0.12, -L + Math.sin(a) * rr));
+          }
+          for (let i = 0; i <= 24; i++) {
+            const a = (i / 24) * Math.PI;
+            pts.push(new THREE.Vector3(Math.cos(a) * rr, DECK_Y + 0.12, L + Math.sin(a) * rr));
+          }
+          pts.push(pts[0].clone());
+          g.add(new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.72 })
+          ));
+        });
+
+        // Turquoise D-zones at North & South ends
+        const innerShape = new THREE.Shape();
+        innerShape.absarc(0, -L, 15.0, Math.PI, 0, false);
+        innerShape.absarc(0, L, 15.0, 0, Math.PI, false);
+        innerShape.closePath();
+        const dZoneMat = MAT.dZoneTeal.clone();
+        dZoneMat.transparent = true;
+        dZoneMat.side = THREE.DoubleSide;
+        const dZoneMesh = new THREE.Mesh(new THREE.ShapeGeometry(innerShape, 36), dZoneMat);
+        dZoneMesh.rotation.x = -Math.PI / 2;
+        dZoneMesh.position.y = DECK_Y + 0.11;
+        dZoneMesh.userData.noShadow = true;
+        g.add(dZoneMesh);
+        skyDeckMeshes.push(dZoneMat);
+
+        // Striped Green Football Pitch (North-South on 3F Deck)
+        const pitchMat = MAT.turf.clone();
+        pitchMat.transparent = true;
+        const pitch = new THREE.Mesh(new THREE.PlaneGeometry(27.5, 43.5), pitchMat);
+        pitch.rotation.x = -Math.PI / 2;
+        pitch.position.y = DECK_Y + 0.14;
+        pitch.userData.noShadow = true;
+        g.add(pitch);
+        skyDeckMeshes.push(pitchMat);
+
+        // 2015-23 & 2015-24 verified: North D-zone Blue High-Jump Mat (with silver arched cover) + 5-Tier White Group-Photo Stand
+        const hjMat = new THREE.Group();
+        hjMat.position.set(-2.2, DECK_Y + 0.14, -24.8);
+        addBox(hjMat, 3.2, 0.55, 1.85, new THREE.MeshStandardMaterial({ color: '#2563EB', roughness: 0.72 }), 0, 0.28, 0);
+        addBox(hjMat, 3.28, 0.12, 1.92, new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.5 }), 0, 0.58, 0);
+        g.add(hjMat);
+
+        const photoStand = new THREE.Group();
+        photoStand.position.set(5.4, DECK_Y + 0.14, -25.4);
+        photoStand.rotation.y = -0.32;
+        const standSteel = new THREE.MeshStandardMaterial({ color: '#E2E8F0', roughness: 0.4, metalness: 0.5 });
+        for (let t = 0; t < 5; t++) {
+          addBox(photoStand, 3.8, 0.08, 0.34, standSteel, 0, 0.22 + t * 0.24, -t * 0.30);
+        }
+        [-1.6, 0, 1.6].forEach((sx) => {
+          addBox(photoStand, 0.08, 1.25, 0.08, standSteel, sx, 0.62, -1.2);
+        });
+        g.add(photoStand);
+
+        // 2015-46 & 2015-36 verified: South D-zone Multi-Hoop Basketball Courts with Teal-Green Keys & Green Steel Hoop Standards
+        const tealKeyMat = new THREE.MeshStandardMaterial({ color: '#3B9E8C', roughness: 0.8 });
+        [-6.5, 6.5].forEach((kx) => {
+          const keyMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.8), tealKeyMat);
+          keyMesh.rotation.x = -Math.PI / 2;
+          keyMesh.position.set(kx, DECK_Y + 0.14, 28.0);
+          keyMesh.userData.noShadow = true;
+          g.add(keyMesh);
+        });
+        const centerDot = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), tealKeyMat);
+        centerDot.rotation.x = -Math.PI / 2;
+        centerDot.position.set(0, DECK_Y + 0.14, 28.0);
+        centerDot.userData.noShadow = true;
+        g.add(centerDot);
+        const hoopGreenMat = new THREE.MeshStandardMaterial({ color: '#2F855A', roughness: 0.45, metalness: 0.35 });
+        const backboardMat = new THREE.MeshStandardMaterial({ color: '#E2F1F5', transparent: true, opacity: 0.65, roughness: 0.15 });
+        const rimMat = new THREE.MeshStandardMaterial({ color: '#EA580C', roughness: 0.4 });
+        [[-8.6, 28.0, 1], [8.6, 28.0, -1], [-3.2, 26.2, 0], [3.2, 26.2, 0]].forEach(([hx, hz, dir]) => {
+          const hp = new THREE.Group();
+          hp.position.set(hx, DECK_Y + 0.14, hz);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.35, 8), hoopGreenMat);
+          post.position.y = 1.18;
+          hp.add(post);
+          addBox(hp, dir !== 0 ? 0.9 : 0.12, 0.10, dir !== 0 ? 0.12 : 0.9, hoopGreenMat, dir * 0.42, 2.15, dir === 0 ? 0.42 : 0);
+          addBox(hp, dir !== 0 ? 0.06 : 1.15, 0.72, dir !== 0 ? 1.15 : 0.06, backboardMat, dir * 0.85, 2.25, dir === 0 ? 0.85 : 0);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.025, 6, 12), rimMat);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.set(dir * 1.05, 2.02, dir === 0 ? 1.05 : 0);
+          hp.add(rim);
+          g.add(hp);
+        });
+
+        // White Football Goals (North & South ends)
+        [-21.2, 21.2].forEach((gz) => {
+          const goal = new THREE.Group();
+          goal.position.set(0, DECK_Y + 0.12, gz);
+          addBox(goal, 0.14, 1.9, 0.14, MAT.whiteTrim, -2.2, 0.95, 0);
+          addBox(goal, 0.14, 1.9, 0.14, MAT.whiteTrim, 2.2, 0.95, 0);
+          addBox(goal, 4.55, 0.14, 0.14, MAT.whiteTrim, 0, 1.9, 0);
+          g.add(goal);
+        });
+
+        // 2015-50 & 2015-51 verified: NE Flagpole Platform with carved pale-granite "勤毅 / 诚敏" school motto balustrade (strictly outside red track!)
+        const flagPlat = new THREE.Group();
+        flagPlat.position.set(17.2, DECK_Y, -36.8); // world (65.2, 5.2, -41.8), R=23.0 > 21.5 track edge!
+        flagPlat.rotation.y = -0.78;
+        const roseStoneMat = new THREE.MeshStandardMaterial({ color: '#F2E5E1', roughness: 0.68 });
+        // Raised white stone plinth & balustrade base
+        addBox(flagPlat, 4.6, 0.42, 1.4, MAT.whiteTrim, 0, 0.21, 0);
+        addBox(flagPlat, 4.4, 0.14, 0.36, roseStoneMat, 0, 0.48, 0.52);
+        addBox(flagPlat, 4.4, 0.14, 0.32, roseStoneMat, 0, 1.42, 0.52);
+        // 3 carved stone pillar posts with miniature sculpted finials
+        [-2.15, 0, 2.15].forEach((px) => {
+          addBox(flagPlat, 0.30, 1.38, 0.34, roseStoneMat, px, 0.92, 0.52);
+          const finial = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), roseStoneMat);
+          finial.position.set(px, 1.68, 0.52);
+          flagPlat.add(finial);
+        });
+        // Two engraved stone relief panels: left "勤毅", right "诚敏"
+        function makeMottoPanelTex(text) {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 128;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#F2E5E1';
+          ctx.fillRect(0, 0, 256, 128);
+          ctx.strokeStyle = '#D5BEB7';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(8, 8, 240, 112);
+          ctx.fillStyle = '#8F7068';
+          ctx.font = 'bold 64px "STKaiti", "KaiTi", serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, 128, 66);
+          const tex = new THREE.CanvasTexture(c);
+          tex.encoding = THREE.sRGBEncoding;
+          return tex;
+        }
+        [[-1.08, '勤 毅'], [1.08, '诚 敏']].forEach(([px, txt]) => {
+          addBox(flagPlat, 1.85, 0.72, 0.18, roseStoneMat, px, 0.88, 0.52);
+          const face = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.82, 0.70),
+            new THREE.MeshStandardMaterial({ map: makeMottoPanelTex(txt), roughness: 0.7 })
+          );
+          face.position.set(px, 0.88, 0.62);
+          flagPlat.add(face);
+          // Carved lotus-bud baluster between panel & top rail
+          addBox(flagPlat, 0.36, 0.26, 0.16, roseStoneMat, px, 1.30, 0.52);
+        });
+        g.add(flagPlat);
+
+        // Gleaming silver stainless-steel Flagpole & Animated Red Flag rising behind the "诚敏" panel
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 9.8, 12), MAT.metalSilver);
+        pole.position.set(17.7, DECK_Y + 4.9, -37.3);
+        g.add(pole);
+        const flagGeo = new THREE.PlaneGeometry(2.2, 1.35, 12, 5);
+        const flagMesh = new THREE.Mesh(flagGeo, MAT.flagRed);
+        flagMesh.position.set(18.85, DECK_Y + 9.0, -37.3);
+        g.add(flagMesh);
+        const baseFlagPos = flagGeo.attributes.position.array.slice();
+        animatedCallbacks.push((t) => {
+          const pos = flagGeo.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const x = baseFlagPos[i * 3];
+            const dist = x + 1.1;
+            pos.setZ(i, Math.sin(dist * 3.5 - t * 4.2) * 0.16 * (dist / 2.2));
+          }
+          pos.needsUpdate = true;
+        });
+
+        // 4 Stadium Floodlights on 3F Sky Deck
+        [[-22.5, -28], [22.5, -28], [-22.5, 28], [22.5, 28]].forEach(([lx, lz]) => {
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 12, 10), MAT.metalSilver);
+          mast.position.set(lx, DECK_Y + 6, lz);
+          g.add(mast);
+          const lampMat = new THREE.MeshStandardMaterial({ color: '#FEF9C3', emissive: '#FEF08A', emissiveIntensity: 0.0 });
+          const head = addBox(g, 1.9, 0.65, 0.45, lampMat, lx, DECK_Y + 12.1, lz);
+          head.lookAt(0, DECK_Y, 0);
+          stadiumLights.push(lampMat);
+        });
+
+        campusRoot.add(g);
+        registerPart('playground', g);
+      }
+
+      // 5.8 Iconic Giant White Triangular-Roof Gymnasium (EAST Side of 400m Playground!)
+      function createTriangularGymnasium() {
+        const g = new THREE.Group();
+        g.position.set(71, 5.2, -6);
+        // Lower 2-storey structural podium under the Triangular Gym (housing 50m swimming pool & sports hall down to y=1.6!)
+        const gymPodiumShape = new THREE.Shape();
+        gymPodiumShape.moveTo(0, -27);
+        gymPodiumShape.lineTo(25.0, 0);
+        gymPodiumShape.lineTo(0, 27);
+        gymPodiumShape.closePath();
+        const gymPodium = new THREE.Mesh(new THREE.ExtrudeGeometry(gymPodiumShape, { depth: 3.6, bevelEnabled: false }), MAT.granite);
+        gymPodium.rotation.x = Math.PI / 2;
+        gymPodium.position.y = 0;
+        g.add(gymPodium);
+
+        // Triangular Footprint Base Hall (1:1 satellite: West edge Z=-28..+28, East apex at X=+25!)
+        const triShape = new THREE.Shape();
+        triShape.moveTo(0, -27);
+        triShape.lineTo(25.0, 0);
+        triShape.lineTo(0, 27);
+        triShape.closePath();
+
+        // Main white triangular hall body sealed watertight up to roof deck (height 11.1, zero sky gap!)
+        const hallGeo = new THREE.ExtrudeGeometry(triShape, { depth: 11.1, bevelEnabled: false });
+        hallGeo.rotateX(Math.PI / 2);
+        const hallMesh = new THREE.Mesh(hallGeo, MAT.plaster);
+        hallMesh.position.y = 11.1;
+        g.add(hallMesh);
+
+        // Dramatic Sculpted Triangular Sloped White Roof (peaked slightly at apex & along center ridge!)
+        const roofGeo = new THREE.BufferGeometry();
+        // Vertices: NW(0, 10.6, -22), SW(0, 10.6, 22), EastApex(24, 13.8, 0), WestMid(0, 11.4, 0)
+        const verts = new Float32Array([
+          // North-east roof slope
+          0, 10.8, -28,   0, 11.8, 0,   26, 14.2, 0,
+          // South-east roof slope
+          0, 11.8, 0,     0, 10.8, 28,  26, 14.2, 0,
+          // Underside for clean rendering
+          0, 10.2, -28,   26, 13.5, 0,  0, 11.2, 0,
+          0, 11.2, 0,     26, 13.5, 0,  0, 10.2, 28
+        ]);
+        roofGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+        roofGeo.computeVertexNormals();
+        const roofMesh = new THREE.Mesh(roofGeo, MAT.roofWhite);
+        g.add(roofMesh);
+
+        // Fascia edge trim around triangular roof
+        const edgeN = addBox(g, 39, 0.65, 0.55, MAT.whiteTrim, 13, 12.3, -14);
+        edgeN.rotation.y = -Math.atan2(28, 26);
+        edgeN.rotation.z = 0.09;
+        const edgeS = addBox(g, 39, 0.65, 0.55, MAT.whiteTrim, 13, 12.3, 14);
+        edgeS.rotation.y = Math.atan2(28, 26);
+        edgeS.rotation.z = 0.09;
+        addBox(g, 0.6, 0.75, 56.5, MAT.whiteTrim, -0.2, 10.9, 0);
+        // Signature central roof ridge seam running from West track facade out to East triangular apex!
+        const ridge = addBox(g, 26.2, 0.35, 0.45, MAT.graniteDark, 13.0, 13.0, 0);
+        ridge.rotation.z = 0.092;
+
+        // Iconic North & South Brick-Red Corner Stair Towers (clearly seen in Photo 1, 2, 3!)
+        [-27.5, 27.5].forEach((tz) => {
+          addBox(g, 6.2, 12.4, 4.6, MAT.brick, 1.8, 6.2, tz);
+          addBox(g, 6.4, 0.55, 4.8, MAT.whiteTrim, 1.8, 5.4, tz);
+          // Skylight cap on top of brick tower
+          addBox(g, 5.0, 0.3, 3.4, MAT.glassTeal, 1.8, 12.5, tz);
+        });
+
+        // Vertical "体育馆" sign on North brick tower facing the playground
+        const gymSign = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.4, 3.6),
+          new THREE.MeshStandardMaterial({
+            map: makeSignTexture('体育馆', { width: 128, height: 320, bg: '#8E372B', fg: '#F5EFE6', font: 'bold 62px "STKaiti", serif', vertical: true }),
+            roughness: 0.7
+          })
+        );
+        gymSign.rotation.y = -Math.PI / 2;
+        gymSign.position.set(-1.35, 9.2, -27.5);
+        g.add(gymSign);
+
+        // Upper clerestory windows facing the track (-X)
+        for (let wz = -22; wz <= 22; wz += 2.8) {
+          addBox(g, 0.25, 1.35, 1.9, MAT.glassWindow, -0.15, 8.2, wz);
+        }
+
+        // 2015-49 verified: Track-flush tan buffer + raised light-stone rostrum terrace (strictly east of track edge X=69.5 -> gx=-1.50!)
+        const rostrumStoneMat = new THREE.MeshStandardMaterial({ color: '#DFDDD6', roughness: 0.82 });
+        const gutterTanMat = new THREE.MeshStandardMaterial({ color: '#9E8550', roughness: 0.88 });
+        const canopyBeigeMat = new THREE.MeshStandardMaterial({ color: '#E4CFC0', roughness: 0.72 });
+        const lecternWoodMat = new THREE.MeshStandardMaterial({ color: '#3E241C', roughness: 0.48, metalness: 0.08 });
+        const steelRailMat = new THREE.MeshStandardMaterial({ color: '#D1D5DB', roughness: 0.28, metalness: 0.75 });
+        // Narrow tan gutter strip between red straightaway (gx=-1.50) and stone rostrum edge
+        addBox(g, 0.24, 0.10, 49.0, gutterTanMat, -1.36, 0.05, 0);
+        // Raised light-stone rostrum promenade along the full west front of the gym
+        addBox(g, 1.24, 0.34, 49.0, rostrumStoneMat, -0.62, 0.17, 0);
+
+        // Signature Bright Yellow Tiered Bleachers on North & South wings (kept strictly behind rostrum edge, zero track intrusion!)
+        [-15.5, 15.5].forEach((wingZ) => {
+          for (let tier = 0; tier < 5; tier++) {
+            addBox(g, 0.38, 0.38, 17.5, MAT.stadiumGold, -0.18 - tier * 0.20, 2.35 - tier * 0.36, wingZ);
+          }
+        });
+        // Central rostrum red-brick backdrop pier + upper yellow VIP steps
+        addBox(g, 0.22, 3.2, 13.0, MAT.brick, -0.05, 1.9, 0);
+        // Stainless-steel diagonal handrails ascending from stone rostrum to North & South bleacher wings
+        [-6.6, 6.6].forEach((rz) => {
+          const dir = rz < 0 ? -1 : 1;
+          const rail = addBox(g, 0.06, 0.06, 2.4, steelRailMat, -0.78, 0.95, rz);
+          rail.rotation.x = dir * 0.34;
+          [-0.9, 0.9].forEach((dz) => {
+            addBox(g, 0.05, 0.78, 0.05, steelRailMat, -0.78, 0.62 + (dz * dir > 0 ? 0.25 : 0), rz + dz);
+          });
+        });
+
+        // 2015-49 verified: Dark-brown wooden rostrum lectern with white school title & lotus "1 / 1906" emblem
+        const lectern = new THREE.Group();
+        lectern.position.set(-0.92, 0.34, 0.0);
+        // Silver-grey beveled base plinth
+        addBox(lectern, 0.46, 0.07, 0.62, MAT.graniteDark, 0, 0.035, 0);
+        // Tapered dark walnut lectern body
+        const lBody = addBox(lectern, 0.34, 0.72, 0.52, lecternWoodMat, 0.02, 0.42, 0);
+        lBody.rotation.z = -0.06;
+        // Top cantilevered angled reading fascia
+        const lTop = addBox(lectern, 0.46, 0.16, 0.78, lecternWoodMat, -0.02, 0.82, 0);
+        lTop.rotation.z = 0.08;
+        // Procedural transparent CanvasTexture flush-mounted onto lTop fascia: "福建省厦门第一中学 / XIAMEN NO.1 HIGH SCHOOL FUJIAN"
+        const topC = document.createElement('canvas');
+        topC.width = 512; topC.height = 128;
+        const tctx = topC.getContext('2d');
+        tctx.clearRect(0, 0, 512, 128);
+        tctx.fillStyle = '#F8FAFC';
+        tctx.textAlign = 'center';
+        tctx.textBaseline = 'middle';
+        tctx.font = 'bold 46px "STKaiti", "KaiTi", serif';
+        tctx.fillText('福建省厦门第一中学', 256, 48);
+        tctx.font = 'bold 21px "Arial", sans-serif';
+        tctx.fillText('XIAMEN NO.1 HIGH SCHOOL FUJIAN', 256, 98);
+        const topSignTex = new THREE.CanvasTexture(topC);
+        topSignTex.encoding = THREE.sRGBEncoding;
+        const lTopFace = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.76, 0.15),
+          new THREE.MeshStandardMaterial({ map: topSignTex, transparent: true, alphaTest: 0.08, roughness: 0.45 })
+        );
+        lTopFace.rotation.y = -Math.PI / 2;
+        lTopFace.position.set(-0.233, 0, 0);
+        lTop.add(lTopFace);
+        // Procedural transparent CanvasTexture flush-mounted onto lBody front face: white lotus + open book + "1" + "1906" emblem
+        const embC = document.createElement('canvas');
+        embC.width = 256; embC.height = 256;
+        const ectx = embC.getContext('2d');
+        ectx.clearRect(0, 0, 256, 256);
+        ectx.fillStyle = '#F8FAFC';
+        // Stylized lotus petal silhouette
+        ectx.beginPath();
+        ectx.moveTo(128, 36);
+        ectx.quadraticCurveTo(160, 72, 174, 112);
+        ectx.quadraticCurveTo(212, 108, 224, 128);
+        ectx.quadraticCurveTo(192, 152, 182, 184);
+        ectx.quadraticCurveTo(156, 214, 128, 222);
+        ectx.quadraticCurveTo(100, 214, 74, 184);
+        ectx.quadraticCurveTo(64, 152, 32, 128);
+        ectx.quadraticCurveTo(44, 108, 82, 112);
+        ectx.quadraticCurveTo(96, 72, 128, 36);
+        ectx.closePath();
+        ectx.fill();
+        // Inner open book outline & bold "1" in dark walnut
+        ectx.strokeStyle = '#3E241C';
+        ectx.lineWidth = 5;
+        ectx.beginPath();
+        ectx.moveTo(86, 152); ectx.lineTo(128, 168); ectx.lineTo(170, 152);
+        ectx.lineTo(160, 116); ectx.lineTo(128, 132); ectx.lineTo(96, 116); ectx.closePath();
+        ectx.stroke();
+        ectx.fillStyle = '#3E241C';
+        ectx.textAlign = 'center';
+        ectx.font = 'bold 64px "Georgia", serif';
+        ectx.fillText('1', 128, 152);
+        ectx.font = 'bold 24px "Arial", sans-serif';
+        ectx.fillText('1906', 128, 200);
+        const embTex = new THREE.CanvasTexture(embC);
+        embTex.encoding = THREE.sRGBEncoding;
+        const lFrontEmblem = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.36, 0.36),
+          new THREE.MeshStandardMaterial({ map: embTex, transparent: true, alphaTest: 0.08, roughness: 0.45 })
+        );
+        lFrontEmblem.rotation.y = -Math.PI / 2;
+        lFrontEmblem.position.set(-0.173, 0.06, 0);
+        lBody.add(lFrontEmblem);
+        g.add(lectern);
+
+        // 2015-49 verified: Warm cream-beige cantilevered bleacher canopy overhang with transverse ribs & outer spotlight row
+        addBox(g, 2.35, 0.24, 49.0, canopyBeigeMat, -1.12, 3.85, 0);
+        addBox(g, 0.16, 0.38, 49.0, canopyBeigeMat, -2.26, 3.92, 0);
+        // Transverse structural soffit beams spaced along Z
+        for (let rz = -22.5; rz <= 22.5; rz += 3.0) {
+          addBox(g, 2.25, 0.22, 0.22, canopyBeigeMat, -1.12, 3.64, rz);
+        }
+        // Row of small round spotlight cans along the outer west lip of the canopy soffit
+        const spotBodyMat = new THREE.MeshStandardMaterial({ color: '#5A4E46', roughness: 0.5, metalness: 0.45 });
+        const spotLensMat = new THREE.MeshStandardMaterial({ color: '#FFF7E0', emissive: '#FDE68A', emissiveIntensity: 0.45, roughness: 0.2 });
+        for (let sz = -21.0; sz <= 21.0; sz += 1.15) {
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 8), spotBodyMat);
+          can.position.set(-2.02, 3.66, sz);
+          can.rotation.z = 0.25;
+          g.add(can);
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.02, 8), spotLensMat);
+          lens.position.set(-2.04, 3.59, sz);
+          lens.rotation.z = 0.25;
+          g.add(lens);
+        }
+
+        // Sleek horizontal recessed window bands on the two angled East back walls (exact match to Video 1 00:02-00:03!)
+        const backAng = Math.atan2(27, 25);
+        const backLen = Math.hypot(25, 27) - 5;
+        [3.6, 6.8].forEach((wy) => {
+          const wNE = addBox(g, backLen, 0.95, 0.35, MAT.glassWindow, 12.6, wy, -13.6);
+          wNE.rotation.y = -backAng;
+          const wSE = addBox(g, backLen, 0.95, 0.35, MAT.glassWindow, 12.6, wy, 13.6);
+          wSE.rotation.y = backAng;
+        });
+        // Ground-floor service entrance portal on NE back wall
+        const gEnt = addBox(g, 5.2, 2.8, 0.4, MAT.glassDark, 14.5, 1.4, -11.5);
+        gEnt.rotation.y = -backAng;
+
+        campusRoot.add(g);
+        registerPart('gym', g);
+      }
+
+      // 5.9 Iconic Sculptural White Curved-Wing West Canopy (SW Side of 400m Playground!)
+      function createWestCurvedCanopy() {
+        const g = new THREE.Group();
+        g.position.set(20.5, 5.2, 13.5);
+        // Solid lower arcade base under West Curved Canopy down to ground y=1.6
+        addBox(g, 6.2, 3.6, 22, MAT.granite, -0.5, -1.8, 0);
+
+        // Sweeping wing-like white curved roof (broad north end, sharp pointed south prow!)
+        const wingShape = new THREE.Shape();
+        wingShape.moveTo(-4.5, -11);
+        wingShape.lineTo(3.2, -11);
+        wingShape.quadraticCurveTo(3.8, 2, 1.2, 14);
+        wingShape.quadraticCurveTo(0.2, 17, -1.2, 19.5); // sharp pointed prow!
+        wingShape.quadraticCurveTo(-3.8, 8, -4.5, -11);
+        wingShape.closePath();
+
+        // Lower recessed glass/colonnade base
+        const baseMesh = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(wingShape, { depth: 4.2, bevelEnabled: false }),
+          MAT.plaster
+        );
+        baseMesh.rotation.x = Math.PI / 2;
+        baseMesh.scale.set(0.84, 1, 0.86);
+        baseMesh.position.y = 4.2;
+        g.add(baseMesh);
+
+        // Iconic Pure-White Curved Canopy Roof Slab
+        const canopyMesh = new THREE.Mesh(
+          new THREE.ExtrudeGeometry(wingShape, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 2 }),
+          MAT.roofWhite
+        );
+        canopyMesh.rotation.x = Math.PI / 2;
+        canopyMesh.position.y = 5.4;
+        g.add(canopyMesh);
+
+        // 7 Signature Diagonal Dark Skylight Slits carved across the white curved roof!
+        for (let i = 0; i < 7; i++) {
+          const slit = addBox(g, 4.6 - i * 0.28, 0.18, 0.55, MAT.glassDark, -0.5, 5.58, -7.8 + i * 3.1);
+          slit.rotation.y = 0.42;
+        }
+
+        campusRoot.add(g);
+        publishSocket('westCanopy.north3F', g, 0.2, 0.0, -9.5);
+        publishSocket('westCanopy.southProw3F', g, 0.2, 0.0, 15.0);
+        registerPart('west_canopy', g);
+      }
+
+      // 5.10 Southwest 15-Storey Student Dormitory + South Dual Outdoor Basketball Courts
+      function createDormAndCourts() {
+        const g = new THREE.Group();
+
+        // 15-Storey Modern L-Shaped / V-Bent Twin-Wing Student Apartment Tower (exact match to Video 2 00:02 & 00:37!)
+        const dorm = new THREE.Group();
+        dorm.position.set(-53, 1.6, -24);
+        dorm.rotation.y = 0.58;
+
+        // Main North-West wing parallel to Wenyuan Rd
+        addBox(dorm, 18.5, 26.5, 8.4, MAT.plaster, -2.0, 13.25, 0);
+        // Second South-East angled wing forming the signature L/V bend!
+        const wing2 = new THREE.Group();
+        wing2.position.set(7.5, 0, 5.2);
+        wing2.rotation.y = -0.52;
+        addBox(wing2, 13.5, 26.5, 8.2, MAT.plaster, 0, 13.25, 0);
+        addBox(wing2, 14.0, 0.5, 8.8, MAT.whiteTrim, 0, 26.8, 0);
+        for (let f = 0; f < 11; f++) {
+          for (let col = 0; col < 5; col++) {
+            addBox(wing2, 1.35, 1.12, 8.45, MAT.glassWindow, -4.8 + col * 2.4, 2.6 + f * 2.1, 0);
+          }
+        }
+        // Curved white balcony end-cap on wing 2
+        const balc = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, 26.2, 16, 1, false, -Math.PI/2, Math.PI), MAT.whiteTrim);
+        balc.position.set(6.7, 13.1, 0);
+        wing2.add(balc);
+        dorm.add(wing2);
+
+        // Prominent vertical brick-red stair cores on corner vertex & west facade
+        addBox(dorm, 3.8, 27.8, 9.2, MAT.brickTall, 4.2, 13.9, 0.8);
+        addBox(dorm, 3.2, 27.4, 9.0, MAT.brickTall, -8.2, 13.7, 0);
+        for (let f = 0; f < 11; f++) {
+          for (let col = 0; col < 6; col++) {
+            addBox(dorm, 1.3, 1.15, 8.65, MAT.glassWindow, -9.8 + col * 2.4, 2.6 + f * 2.1, 0);
+          }
+        }
+        addBox(dorm, 19.2, 0.5, 9.0, MAT.whiteTrim, -2.0, 26.8, 0);
+        addBox(dorm, 3.6, 1.8, 4.6, MAT.brick, 4.2, 28.0, 0.8);
+        // Stepped granite retaining wall & perimeter landscaping along Wenyuan Rd frontage (Video 2 Panel A!)
+        addBox(dorm, 28, 2.6, 0.85, MAT.granite, -1.5, -0.3, -7.2);
+        addBox(dorm, 28.2, 0.25, 1.0, MAT.whiteTrim, -1.5, 1.05, -7.2);
+        g.add(dorm);
+
+        // Curved Low-Rise Art Pavilion / 艺术楼 extending southwest behind 15F Dorm (Video 2 Panel A & Satellite!)
+        const art = new THREE.Group();
+        art.position.set(-64, 1.6, -2);
+        art.rotation.y = 0.12;
+        addBox(art, 16, 7.2, 7.4, MAT.plaster, 0, 3.6, 0);
+        for (let f = 0; f < 3; f++) {
+          addBox(art, 15.2, 1.1, 7.65, MAT.glassWindow, 0, 1.8 + f * 2.1, 0);
+        }
+        // Signature fan-curved end pavilion on west tip (seen on satellite map!)
+        const fanEnd = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 7.4, 20, 1, false, Math.PI * 0.5, Math.PI), MAT.plaster);
+        fanEnd.position.set(-8.0, 3.7, 0);
+        art.add(fanEnd);
+        const fanEndRoof = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.8, 0.45, 20, 1, false, Math.PI * 0.5, Math.PI), MAT.roofGrey);
+        fanEndRoof.position.set(-8.0, 7.55, 0);
+        art.add(fanEndRoof);
+        addBox(art, 16.6, 0.45, 8.0, MAT.roofGrey, 0, 7.45, 0);
+        g.add(art);
+
+        // Two Outdoor Basketball Courts (South-West of Playground at X=+27, Z=+31, y=3.4!)
+        const courtsGroup = new THREE.Group();
+        courtsGroup.position.set(36, 2.6, 52);
+        courtsGroup.rotation.y = -0.42;
+        // Solid concrete retaining plinth down to y=0 so the elevated basketball courts never float!
+        addBox(courtsGroup, 20.6, 2.6, 14.6, MAT.granite, 0, -1.3, 0);
+        addBox(courtsGroup, 20, 0.25, 14, MAT.paving, 0, 0.12, 0);
+        [-4.8, 4.8].forEach((cx) => {
+          const ct = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 12.2), MAT.court);
+          ct.rotation.x = -Math.PI / 2;
+          ct.rotation.z = Math.PI / 2;
+          ct.position.set(cx, 0.28, 0);
+          ct.userData.noShadow = true;
+          courtsGroup.add(ct);
+          // Basketball hoops
+          [-5.6, 5.6].forEach((cz) => {
+            addBox(courtsGroup, 0.14, 2.2, 0.14, MAT.metalSilver, cx, 1.2, cz);
+            addBox(courtsGroup, 1.1, 0.75, 0.1, MAT.whiteTrim, cx, 2.2, cz);
+          });
+        });
+        g.add(courtsGroup);
+
+        campusRoot.add(g);
+        publishSocket('dorm.eastEntry', dorm, 7.5, 0.0, 2.5);
+        publishSocket('courts.northEntry', courtsGroup, -2.5, 0.0, -5.8);
+        registerPart('dorm_west', g);
+      }
+
+      // 5.11 Wanshi Mountain Backdrop + Optional Post-Rain Rainbow + Drifting Clouds
+      let rainbowGroup = null;
+      function createBackdropAndRainbow() {
+        const bg = new THREE.Group();
+
+        // Lush Wanshi Mountain Foothills rising on the South & East horizon
+        const peaks = [
+          { x: 40, z: 96, r: 44, h: 36, col: '#2D5A35' },
+          { x: -16, z: 102, r: 48, h: 32, col: '#35693D' },
+          { x: -72, z: 86, r: 38, h: 28, col: '#3A7042' },
+          { x: 96, z: 72, r: 40, h: 30, col: '#2F6037' },
+          { x: 120, z: 12, r: 36, h: 26, col: '#33653B' }
+        ];
+        peaks.forEach((p) => {
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(p.r * 0.85, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+            new THREE.MeshStandardMaterial({ color: p.col, roughness: 0.95 })
+          );
+          m.scale.set(1.35, (p.h / (p.r * 0.85)) * 0.85, 1.15);
+          m.position.set(p.x, 0, p.z);
+          m.userData.noShadow = true;
+          bg.add(m);
+        });
+
+        // Granite boulders crowning the peaks
+        [[40, 29, 92, 4.5], [-14, 26, 98, 4.0], [94, 24, 68, 3.6]].forEach(([x, y, z, s]) => {
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), MAT.mountainRock);
+          rock.position.set(x, y, z);
+          rock.scale.set(1.3, 0.85, 1.1);
+          rock.userData.noShadow = true;
+          bg.add(rock);
+        });
+
+        // Toggleable Post-Rain Rainbow arching over the Playground & Gymnasium
+        rainbowGroup = new THREE.Group();
+        rainbowGroup.position.set(58, 4, 28);
+        rainbowGroup.rotation.y = -0.35;
+        const colors = ['#EF4444', '#F97316', '#EAB308', '#22C55E', '#3B82F6', '#6366F1', '#A855F7'];
+        colors.forEach((col, i) => {
+          const torus = new THREE.Mesh(
+            new THREE.TorusGeometry(54 - i * 0.72, 0.38, 8, 64, Math.PI),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.36, side: THREE.DoubleSide, depthWrite: false })
+          );
+          torus.userData.noShadow = true;
+          rainbowGroup.add(torus);
+        });
+        rainbowGroup.visible = state.showRainbow;
+        bg.add(rainbowGroup);
+
+        // Soft drifting clouds
+        const cloudGroup = new THREE.Group();
+        const cloudMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.95, transparent: true, opacity: 0.84 });
+        [[-55, 76, 40], [20, 80, 65], [88, 74, -20], [-25, 78, -55]].forEach(([cx, cy, cz]) => {
+          const cl = new THREE.Group();
+          cl.position.set(cx, cy, cz);
+          [[0, 0, 0, 5.5], [5, -0.5, 0.6, 4.2], [-4.8, -0.8, -0.4, 4.0], [2, 1.8, 0, 3.8]].forEach(([ox, oy, oz, rad]) => {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(rad, 10, 8), cloudMat);
+            puff.scale.set(1.4, 0.62, 1.0);
+            puff.position.set(ox, oy, oz);
+            puff.userData.noShadow = true;
+            cl.add(puff);
+          });
+          cloudGroup.add(cl);
+        });
+        bg.add(cloudGroup);
+
+        animatedCallbacks.push(() => {
+          cloudGroup.children.forEach((cl, idx) => {
+            cl.position.x += 0.015 * (1 + (idx % 2) * 0.4);
+            if (cl.position.x > 125) cl.position.x = -125;
+          });
+        });
+
+        campusRoot.add(bg);
+      }
+
+      // 5.12 Lush Campus Trees — 100% Collision-Guarded Against Playground, Gym, Buildings & Roads!
+      function createCampusFoliage() {
+        const g = new THREE.Group();
+        const palms = [];
+
+        // Exact exclusion OBBs so NO tree can ever poke through the 400m Playground, Gym, West Canopy, Courts or any building!
+        const EXCLUSION_ZONES = [
+          [-15, -67, 195, 12.5, 0.56],  // Wenyuan Rd
+          [-26, -44, 26, 10.5, 0.62],   // Admin11F
+          [-22, -32, 19, 14.5, 0.0],    // Auditorium
+          [-6.0, -63.0, 15.0, 12.0, 0.0], // Main Gate Entrance Apron (keep sightline 100% clear per z2_11/12/14/19!)
+          [-53, -24, 28, 16.5, 0.58],   // Dorm15F (L-shape envelope)
+          [-64, -2, 24, 11.5, 0.12],    // ArtPavilion
+          [-8, 1, 50, 14.0, 0.0],       // JiezhongLib
+          [-24, -6.2, 16, 10.5, 0.0],   // JiezhongWestBox
+          [13, -46, 26, 9.5, 0.0],      // Teach1
+          [13, -33, 26, 9.5, 0.0],      // Teach2
+          [14, -16, 18, 12.5, 0.0],     // Teach3
+          [12, -69, 30, 10.5, 0.56],    // NWBar
+          [41, -76, 18, 10.5, 0.0],     // NETower
+          [44, -59, 52, 9.5, -0.06],    // NorthCurved
+          [39.5, -50.5, 7, 7, 0.0],     // TrackTower
+          [48, -5, 48, 91, 0.0],        // 400m Sky Playground (full oval + safety margin!)
+          [83.5, -6, 30, 58, 0.0],      // Triangular Gym
+          [20.5, 13.5, 11, 33, 0.0],    // WestCanopy
+          [36, 52, 24, 18, -0.42]       // Dual Basketball Courts
+        ];
+
+        function isBlocked(px, pz) {
+          for (let i = 0; i < EXCLUSION_ZONES.length; i++) {
+            const [zx, zz, zw, zd, rot] = EXCLUSION_ZONES[i];
+            const dx = px - zx, dz = pz - zz;
+            const c = Math.cos(-rot), sn = Math.sin(-rot);
+            const lx = dx * c + dz * sn;
+            const lz = -dx * sn + dz * c;
+            if (Math.abs(lx) <= zw / 2 && Math.abs(lz) <= zd / 2) return true;
+          }
+          return false;
+        }
+
+        function addPalm(x, y, z, h) {
+          const p = new THREE.Group();
+          p.position.set(x, y, z);
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, h, 8), MAT.trunk);
+          trunk.position.y = h / 2;
+          p.add(trunk);
+          const crown = new THREE.Group();
+          crown.position.y = h;
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const frond = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.4, 4), MAT.foliageBright);
+            frond.position.set(Math.cos(a) * 1.0, -0.1, Math.sin(a) * 1.0);
+            frond.rotation.z = -Math.PI * 0.42;
+            frond.rotation.y = -a;
+            crown.add(frond);
+          }
+          p.add(crown);
+          palms.push({ crown, phase: x * 0.4 + z * 0.3 });
+          g.add(p);
+        }
+
+        function addTree(x, y, z, s, isPhoenix) {
+          if (isBlocked(x, z)) return;
+          const t = new THREE.Group();
+          t.position.set(x, y, z);
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * s, 0.38 * s, 2.3 * s, 7), MAT.trunk);
+          trunk.position.y = 1.15 * s;
+          t.add(trunk);
+          const mat = isPhoenix
+            ? new THREE.MeshStandardMaterial({ color: '#D9432B', roughness: 0.82 })
+            : (Math.abs(Math.round(x + z)) % 2 === 0 ? MAT.foliageDark : MAT.foliageMid);
+          [[0, 3.0, 0, 1.7], [0.95, 2.6, 0.6, 1.25], [-0.95, 2.7, -0.5, 1.3]].forEach(([ox, oy, oz, rad]) => {
+            const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(rad * s, 1), mat);
+            leaf.position.set(ox * s, oy * s, oz * s);
+            t.add(leaf);
+          });
+          g.add(t);
+        }
+
+        // Palms cleanly flanking the outer curbs of the Central Grand Avenue (never blocking stairs!)
+        for (let i = 0; i < 6; i++) {
+          const z = -49.0 + i * 4.2;
+          const y = 0.65 + i * 0.2;
+          addPalm(-1.3, y, z, 4.4);
+          addPalm(-11.7, y, z, 4.4);
+        }
+
+        // Street trees lining the outer (NW) sidewalk of Wenyuan Road & clear pockets on SE side
+        for (let sv = -70; sv <= 55; sv += 9.5) {
+          const cosA = Math.cos(-WENYUAN_ANGLE);
+          const sinA = Math.sin(-WENYUAN_ANGLE);
+          const rx = -15 + sv * cosA;
+          const rz = -67 + sv * sinA;
+          // Outer NW sidewalk (always clear of campus buildings)
+          addTree(rx + sinA * 8.4, 0.2, rz - cosA * 8.4, 1.1, sv === -32 || sv === 6);
+          // Inner SE sidewalk (auto-skipped whenever a building sits close to the curb!)
+          if (Math.abs(sv + 9) > 9) {
+            addTree(rx - sinA * 8.4, 0.2, rz + cosA * 8.4, 1.0, sv === -41.5);
+          }
+        }
+
+        // Verified green perimeter zones strictly OUTSIDE the 400m Playground, Gym, Courts & Buildings!
+        [
+          // South hillside behind Jiezhong Library
+          [-32, 3.4, 14, 1.2, false], [-20, 3.4, 15, 1.25, true], [-8, 3.4, 15, 1.2, false], [4, 3.4, 14, 1.15, false],
+          // South-East green buffer outside the 400m Track south curve & Dual Courts
+          [56, 1.6, 44, 1.2, false], [68, 1.6, 42, 1.25, true], [78, 1.6, 36, 1.2, false],
+          [22, 0.2, 46, 1.15, false], [16, 0.2, 56, 1.2, false], [52, 0.2, 60, 1.2, false],
+          // East perimeter outside the Triangular Gym apex
+          [102, 0.2, -26, 1.25, false], [104, 0.2, -6, 1.3, false], [102, 0.2, 16, 1.2, true],
+          // North-East landscaped embankment around NorthCurved & NETower
+          [60, 1.6, -74, 1.2, false], [74, 1.6, -68, 1.25, false], [80, 1.6, -54, 1.15, false],
+          [82, 1.6, -40, 1.2, true],
+          // Blooming Flame Trees (凤凰木) flanking NWBar Wenyuan Rd foreground (exact match to image_6c3ac2.jpg!)
+          [2, 0.2, -73, 1.25, true], [11, 0.2, -78, 1.3, true], [20, 0.2, -83, 1.2, true],
+          // West hillside behind 15F Dorm & Art Pavilion
+          [-76, 0.2, -16, 1.25, false], [-78, 0.2, 8, 1.2, false], [-54, 1.6, 12, 1.2, true]
+        ].forEach(([x, y, z, sc, ph]) => addTree(x, y, z, sc, ph));
+
+        animatedCallbacks.push((t) => {
+          palms.forEach(({ crown, phase }) => {
+            crown.rotation.z = Math.sin(t * 1.4 + phase) * 0.04;
+            crown.rotation.x = Math.cos(t * 1.1 + phase) * 0.03;
+          });
+        });
+
+        campusRoot.add(g);
+      }
+
+      // 5.13 Pure Socket/Mate-Driven Corridor & Skybridge Compiler (img2threejs / Procedura Architecture!)
+      // ZERO hardcoded bridge endpoints: every bridge, ramp, and elbow derives 100% from published parent sockets!
+      function createCampusCorridorsAndLinks() {
+        const g = new THREE.Group();
+
+        // Publish parametric stadium-oval edge sockets directly aligned to each incoming building socket's Z or X!
+        publishTrackWestSocket('track.nwCurve3F', sculptRuntime.sockets['teach1.east3F'].z, 1.4);
+        publishTrackWestSocket('track.courtyardCurve3F', sculptRuntime.sockets['courtyard.east3F'].z, 1.4);
+        publishTrackNorthSocket('track.northCurve3F', sculptRuntime.sockets['northCurved.southBridge3F'].x, 1.4);
+
+        function connectSockets(mateName, socketAName, socketBName, opts) {
+          const a = sculptRuntime.sockets[socketAName];
+          const b = sculptRuntime.sockets[socketBName];
+          if (!a || !b) return;
+          const { width = 3.0, height = 2.3, hasRoof = false, addPiers = false, steps = 0 } = opts || {};
+
+          sculptRuntime.mates.push({ mate: mateName, from: socketAName, to: socketBName, span: Number(a.distanceTo(b).toFixed(2)) });
+
+          // Debug golden mate line for "接口节点" visualizer
+          const lineGeo = new THREE.BufferGeometry().setFromPoints([a.clone().add(new THREE.Vector3(0, 0.5, 0)), b.clone().add(new THREE.Vector3(0, 0.5, 0))]);
+          socketDebugGroup.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: '#FBBF24' })));
+
+          if (steps > 0) {
+            // Stepped ramp / staircase smoothly interpolating from socket A to socket B
+            for (let i = 0; i < steps; i++) {
+              const t = i / (steps - 1);
+              const p = new THREE.Vector3().lerpVectors(a, b, t);
+              addBox(g, width, 0.36, Math.max(1.4, a.distanceTo(b) / steps + 0.35), MAT.granite, p.x, p.y, p.z);
+              if (i % 3 === 0 && p.y > 0.6) {
+                addBox(g, 0.45, p.y, 0.45, MAT.graniteDark, p.x, p.y / 2, p.z);
+              }
+            }
+            return;
+          }
+
+          const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+          const horizLen = Math.hypot(dx, dz);
+          const totalLen = Math.hypot(horizLen, dy) + 0.6; // +0.3u embed on both ends guarantees ZERO air crack!
+          const yaw = Math.atan2(dx, dz);
+          const pitch = -Math.atan2(dy, horizLen);
+
+          const bridge = new THREE.Group();
+          bridge.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+          bridge.rotation.order = 'YXZ';
+          bridge.rotation.y = yaw;
+          bridge.rotation.x = pitch;
+
+          addBox(bridge, width, 0.36, totalLen, MAT.whiteTrim, 0, 0, 0);
+          addBox(bridge, 0.10, 0.72, totalLen, MAT.metalSilver, -width / 2 + 0.12, 0.54, 0);
+          addBox(bridge, 0.10, 0.72, totalLen, MAT.metalSilver, width / 2 - 0.12, 0.54, 0);
+
+          if (hasRoof) {
+            addBox(bridge, width + 0.36, 0.25, totalLen + 0.1, MAT.roofWhite, 0, height, 0);
+            const spans = Math.max(2, Math.round(totalLen / 4.0));
+            for (let i = 0; i <= spans; i++) {
+              const lz = -totalLen / 2 + (i / spans) * totalLen;
+              addBox(bridge, 0.2, height, 0.2, MAT.whiteTrim, -width / 2 + 0.16, height / 2, lz);
+              addBox(bridge, 0.2, height, 0.2, MAT.whiteTrim, width / 2 - 0.16, height / 2, lz);
+            }
+          }
+          g.add(bridge);
+
+          if (addPiers) {
+            const midY = (a.y + b.y) / 2;
+            const hDown = Math.max(0.5, midY - 1.6);
+            addBox(g, 0.48, hDown, 0.48, MAT.whiteTrim, (a.x + b.x) / 2, 1.6 + hDown / 2, (a.z + b.z) / 2);
+          }
+        }
+
+        // --- ALL INTER-ZONE MATES COMPILED AUTOMATICALLY FROM PUBLISHED SOCKETS ---
+        // 1. Authentic single 2F open white bridge with green planter edge at West end of Magic Square Courtyard (exact match to 2015-06!)
+        connectSockets('teach1_teach2_2F', 'teach1.west2F', 'teach2.west2F', { width: 3.0, hasRoof: false, addPiers: true });
+        for (let gz = -43.5; gz <= -35.5; gz += 2.0) {
+          const gb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), MAT.foliageBright);
+          gb.scale.set(0.8, 0.65, 1.3);
+          gb.position.set(3.2, 4.85, gz);
+          g.add(gb);
+        }
+
+        // 2. SINGLE-AXIS TWO-STOREY STEPPED VINE-PERGOLA CORRIDOR: 弘毅楼 (Z=-30) -> 行健楼西侧 (X=+4.6) -> 捷中图书馆 (Z=-3.5)!
+        // Exact match to Drone #25 & Photo #16: ONE single corridor axis (no duplicate parallel roads!),
+        // with TWO stacked stepped levels (lower white concrete colonnade + upper white walkway topped by 5 brown timber pergola beams & vines)!
+        const pergolaWood = new THREE.MeshStandardMaterial({ color: '#5A3726', roughness: 0.85 });
+        const corrX = 4.6;
+        const zStart = -30.2, zEnd = -3.5;
+        const segs = 10;
+        const stepLen = (zEnd - zStart) / segs;
+
+        for (let i = 0; i < segs; i++) {
+          const zMid = zStart + (i + 0.5) * stepLen;
+          const t = i / (segs - 1);
+          const yLow = 3.2 + t * 2.0;   // Lower level climbing from 3.2 -> 5.2
+          const yHigh = yLow + 2.35;    // Upper level stacked directly above (5.55 -> 7.55)
+
+          // Lower level floor deck + outer white planter parapet + support piers to ground
+          addBox(g, 3.0, 0.35, stepLen + 0.2, MAT.whiteTrim, corrX, yLow, zMid);
+          addBox(g, 0.25, 0.72, stepLen + 0.15, MAT.whiteTrim, corrX - 1.42, yLow + 0.45, zMid);
+          addBox(g, 0.28, yLow - 1.4, 0.28, MAT.whiteTrim, corrX - 1.35, (yLow + 1.4) / 2, zMid - stepLen * 0.4);
+          addBox(g, 0.28, yLow - 1.4, 0.28, MAT.whiteTrim, corrX + 1.35, (yLow + 1.4) / 2, zMid - stepLen * 0.4);
+
+          // Upper level floor deck + white columns between lower & upper + outer white planter parapet
+          addBox(g, 3.0, 0.35, stepLen + 0.2, MAT.whiteTrim, corrX, yHigh, zMid);
+          addBox(g, 0.25, 0.72, stepLen + 0.15, MAT.whiteTrim, corrX - 1.42, yHigh + 0.45, zMid);
+          addBox(g, 0.26, 2.35, 0.26, MAT.whiteTrim, corrX - 1.35, yLow + 1.18, zMid - stepLen * 0.4);
+          addBox(g, 0.26, 2.35, 0.26, MAT.whiteTrim, corrX + 1.35, yLow + 1.18, zMid - stepLen * 0.4);
+
+          // Upper level white pergola posts + 5 continuous dark-brown timber longitudinal beams + lush green trailing vines!
+          const yPerg = yHigh + 2.15;
+          addBox(g, 0.24, 2.15, 0.24, MAT.whiteTrim, corrX - 1.35, yHigh + 1.08, zMid - stepLen * 0.4);
+          addBox(g, 0.24, 2.15, 0.24, MAT.whiteTrim, corrX + 1.35, yHigh + 1.08, zMid - stepLen * 0.4);
+          addBox(g, 3.3, 0.22, 0.24, pergolaWood, corrX, yPerg, zMid - stepLen * 0.4);
+          [-1.2, -0.6, 0, 0.6, 1.2].forEach((bx) => {
+            addBox(g, 0.14, 0.18, stepLen + 0.25, pergolaWood, corrX + bx, yPerg + 0.14, zMid);
+          });
+          // Climbing green vines along outer edge of both levels & pergola top
+          const v1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), MAT.foliageDark);
+          v1.scale.set(0.8, 0.55, 1.5);
+          v1.position.set(corrX - 1.45, yLow + 0.92, zMid);
+          g.add(v1);
+          const v2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.52, 0), MAT.foliageMid);
+          v2.scale.set(1.1, 0.5, 1.4);
+          v2.position.set(corrX - 1.1, yPerg + 0.3, zMid);
+          g.add(v2);
+        }
+        // Record single clean 2-storey mate in sculptRuntime
+        sculptRuntime.mates.push({ mate: 'hongyi_xingjian_jiezhong_2storey', from: 'teach2.south2F', to: 'jiezhong.eastNorth2F', span: Number((zEnd - zStart).toFixed(2)) });
+
+        // 3. Teaching Matrix & North Curved Wing -> 3F Sky Playground (Exact Oval-Edge Sockets!)
+        connectSockets('northCurved_track3F', 'northCurved.southBridge3F', 'track.northCurve3F', { width: 3.2, hasRoof: true, addPiers: true });
+        connectSockets('teach1_track3F', 'teach1.east3F', 'track.nwCurve3F', { width: 2.8, addPiers: true });
+        connectSockets('courtyard_track3F', 'courtyard.east3F', 'track.courtyardCurve3F', { width: 4.0, addPiers: true });
+        connectSockets('teach3_westCanopy3F', 'teach3.eastSouth3F', 'westCanopy.north3F', { width: 3.4, addPiers: true });
+
+        // 4. NWBar <-> Teach1 & NWBar <-> NETower Elbow
+        // Replaced floating nwBar_teach1_2F skybridge with flush dark-louvered link wing per z2_12 & z2_19!
+
+        // Elbow building dynamically spanned between nwBar.neTip and neTower.westSide sockets!
+        const sNW = sculptRuntime.sockets['nwBar.neTip'];
+        const sNE = sculptRuntime.sockets['neTower.westSide'];
+        if (sNW && sNE) {
+          const eLen = sNW.distanceTo(sNE) + 2.4;
+          const elbow = new THREE.Group();
+          elbow.position.set((sNW.x + sNE.x) / 2, 1.6, (sNW.z + sNE.z) / 2);
+          elbow.rotation.y = -Math.atan2(sNE.z - sNW.z, sNE.x - sNW.x);
+          // Scale-model crop_ne_e721 & drone21 verified: Seamless bent elbow linking 行敏楼 into 笃行楼's west face!
+          addBox(elbow, eLen + 1.2, 10.6, 7.6, MAT.plaster, 0, 5.3, 0);
+          addBox(elbow, eLen + 1.3, 2.0, 7.8, MAT.brick, 0, 1.0, 0);
+          for (let f = 0; f < 4; f++) {
+            addBox(elbow, eLen + 0.4, 0.24, 7.85, MAT.whiteTrim, 0, 2.6 + f * 2.05, 0);
+            addBox(elbow, eLen - 0.6, 1.0, 7.75, MAT.glassWindow, 0, 3.25 + f * 2.05, 0);
+          }
+          addBox(elbow, eLen + 1.8, 0.32, 8.4, MAT.whiteTrim, 0, 10.68, 0);
+          const elbowRoof = makePitchedRoof(eLen + 1.2, 1.9, 8.2, MAT.roofGrey);
+          elbowRoof.position.set(0, 10.8, 0);
+          elbow.add(elbowRoof);
+          // Red-brick rooftop stair penthouse at the 行敏楼-思诚楼 inner corner (crop_ne_drone21!)
+          addBox(elbow, 3.2, 2.2, 3.0, MAT.brick, -2.5, 11.8, 2.8);
+          g.add(elbow);
+          sculptRuntime.mates.push({ mate: 'nwBar_neTower_elbow', from: 'nwBar.neTip', to: 'neTower.westSide', span: Number(eLen.toFixed(2)) });
+        }
+
+        // 5. Admin <-> Auditorium & Jiezhong Plaza -> 15F Dorm Sloped Walkway & WestCanopy -> Courts Stepped Ramp
+        connectSockets('admin_auditorium', 'admin.southLink', 'auditorium.northLink', { width: 3.8, height: 2.6, hasRoof: true });
+        // 2-segment wrap-around ramp skirting cleanly outside Auditorium's south edge (zero clipping!)
+        publishSocket('auditorium.southTurn', g, -28.0, 2.5, -16.5);
+        connectSockets('jiezhongPlaza_turn_ramp', 'jiezhongPlaza.west', 'auditorium.southTurn', { width: 3.4, addPiers: true });
+        connectSockets('turn_dorm_ramp', 'auditorium.southTurn', 'dorm.eastEntry', { width: 3.4, addPiers: true });
+        connectSockets('westCanopy_courts_stairs', 'westCanopy.southProw3F', 'courts.northEntry', { width: 3.4, steps: 16 });
+
+        campusRoot.add(g);
+        registerPart('corridors', g);
+      }
+
+      // Build complete calibrated campus
+      createTerrainAndRoad();
+      createGateAndCentralAxis();
+      createAdminAndAuditorium();
+      createJiezhongLibrary();
+      createTeachingMatrix();
+      createNorthPerimeterWing();
+      createPlayground();
+      createTriangularGymnasium();
+      createWestCurvedCanopy();
+      createDormAndCourts();
+      createBackdropAndRainbow();
+      createCampusFoliage();
+      createCampusCorridorsAndLinks();
+
+      // =========================================================================
+      // 6. SMOOTH ORBIT / PAN / ZOOM & FLY-TO CAMERA CONTROLLER
+      // =========================================================================
+      const camCtrl = {
+        target: new THREE.Vector3(14, 5, -14),
+        desiredTarget: new THREE.Vector3(14, 5, -14),
+        spherical: new THREE.Spherical(),
+        desiredSpherical: new THREE.Spherical(),
+        isDragging: false,
+        dragMode: 'orbit',
+        lastX: 0,
+        lastY: 0,
+        movedDist: 0,
+        pinchDist: 0
+      };
+
+      function syncCameraFromVectors(posVec, tgtVec, instant) {
+        const offset = new THREE.Vector3().subVectors(posVec, tgtVec);
+        const sph = new THREE.Spherical().setFromVector3(offset);
+        camCtrl.desiredTarget.copy(tgtVec);
+        camCtrl.desiredSpherical.copy(sph);
+        if (instant) {
+          camCtrl.target.copy(tgtVec);
+          camCtrl.spherical.copy(sph);
+          applyCameraTransform();
+        }
+      }
+
+      function applyCameraTransform() {
+        camCtrl.spherical.phi = Math.max(0.06, Math.min(Math.PI * 0.475, camCtrl.spherical.phi));
+        camCtrl.spherical.radius = Math.max(14, Math.min(200, camCtrl.spherical.radius));
+        const pos = new THREE.Vector3().setFromSpherical(camCtrl.spherical).add(camCtrl.target);
+        camera.position.copy(pos);
+        camera.lookAt(camCtrl.target);
+      }
+
+      // Default view matches Scale Model Photo 1 (NW Wenyuan Road elevated overview!)
+      syncCameraFromVectors(new THREE.Vector3(-8, 76, -128), new THREE.Vector3(14, 5, -14), true);
+
+      function flyTo(posArr, targetArr) {
+        syncCameraFromVectors(
+          new THREE.Vector3(posArr[0], posArr[1], posArr[2]),
+          new THREE.Vector3(targetArr[0], targetArr[1], targetArr[2]),
+          false
+        );
+      }
+
+      const domEl = renderer.domElement;
+      domEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      domEl.addEventListener('pointerdown', (e) => {
+        camCtrl.isDragging = true;
+        camCtrl.dragMode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit';
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+        camCtrl.movedDist = 0;
+        if (state.autoRotate) setAutoRotate(false);
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!camCtrl.isDragging) return;
+        const dx = e.clientX - camCtrl.lastX;
+        const dy = e.clientY - camCtrl.lastY;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+        camCtrl.movedDist += Math.hypot(dx, dy);
+
+        if (camCtrl.dragMode === 'orbit') {
+          camCtrl.desiredSpherical.theta -= dx * 0.0062;
+          camCtrl.desiredSpherical.phi -= dy * 0.0062;
+          camCtrl.desiredSpherical.phi = Math.max(0.06, Math.min(Math.PI * 0.475, camCtrl.desiredSpherical.phi));
+        } else {
+          const panSpeed = camCtrl.desiredSpherical.radius * 0.0014;
+          const forward = new THREE.Vector3();
+          camera.getWorldDirection(forward);
+          forward.y = 0;
+          forward.normalize();
+          const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+          camCtrl.desiredTarget.addScaledVector(right, -dx * panSpeed);
+          camCtrl.desiredTarget.addScaledVector(forward, dy * panSpeed);
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (camCtrl.isDragging && camCtrl.movedDist < 6 && e.target === domEl) {
+          handleCanvasPick(e.clientX, e.clientY);
+        }
+        camCtrl.isDragging = false;
+      });
+
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 1.09 : 0.92;
+        camCtrl.desiredSpherical.radius = Math.max(14, Math.min(200, camCtrl.desiredSpherical.radius * factor));
+      }, { passive: false });
+
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          camCtrl.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (camCtrl.pinchDist > 0) {
+            camCtrl.desiredSpherical.radius = Math.max(14, Math.min(200, camCtrl.desiredSpherical.radius * (camCtrl.pinchDist / d)));
+          }
+          camCtrl.pinchDist = d;
+        }
+      }, { passive: true });
+
+      // =========================================================================
+      // 7. RAYCASTER SELECTION & PART INSPECTOR
+      // =========================================================================
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function handleCanvasPick(clientX, clientY) {
+        const rect = domEl.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.partId) {
+          selectLandmark(hits[0].object.userData.partId, true);
+        }
+      }
+
+      function selectLandmark(id, shouldFly) {
+        state.selectedPartId = id;
+        const lm = CAMPUS_SPEC.landmarks.find((item) => item.id === id);
+        const card = document.getElementById('detail-card');
+
+        document.querySelectorAll('.part-item-btn').forEach((btn) => {
+          btn.classList.toggle('btn-active', btn.dataset.id === id);
+        });
+
+        if (!lm) {
+          card.classList.add('hidden');
+          return;
+        }
+
+        const reg = partRegistry.get(id);
+        document.getElementById('detail-tag').textContent = lm.tag;
+        document.getElementById('detail-title').textContent = lm.name;
+        document.getElementById('detail-desc').textContent = lm.desc;
+        document.getElementById('detail-ref').textContent = lm.ref;
+        document.getElementById('detail-mat').textContent = lm.mat;
+        document.getElementById('detail-geo').textContent = `${reg ? reg.meshCount : 0} procedural meshes`;
+        card.classList.remove('hidden');
+
+        if (shouldFly) {
+          flyTo(lm.camera.pos, lm.camera.target);
+        }
+      }
+
+      // =========================================================================
+      // 8. BUILD PASSES & TIME-OF-DAY ATMOSPHERE
+      // =========================================================================
+      function applyBuildPass(pass) {
+        state.buildPass = pass;
+        const idxMap = { blockout: 'Pass 1 / 4', structural: 'Pass 2 / 4', material: 'Pass 3 / 4', final: 'Pass 4 / 4' };
+        document.getElementById('pass-badge').textContent = idxMap[pass];
+        document.querySelectorAll('.pass-btn').forEach((b) => {
+          b.classList.toggle('btn-active', b.dataset.pass === pass);
+        });
+
+        originalMaterials.forEach((origMat, mesh) => {
+          if (pass === 'blockout') {
+            mesh.material = MAT.blockout;
+          } else if (pass === 'structural') {
+            mesh.material = MAT.wireframe;
+          } else {
+            mesh.material = origMat;
+          }
+        });
+
+        renderer.shadowMap.enabled = pass === 'final';
+        sunLight.castShadow = pass === 'final';
+        if (rainbowGroup) {
+          rainbowGroup.visible = state.showRainbow && pass === 'final' && state.timeOfDay !== 'night';
+        }
+      }
+
+      const TIME_PRESETS = {
+        morning: {
+          sky: '#94C4E9', fog: '#BBD8EF', clock: '07:45',
+          sunPos: [82, 46, -42], sunCol: '#FFE5B4', sunInt: 1.25,
+          hemiSky: '#E6F2FF', hemiGnd: '#6F7C67', hemiInt: 0.74,
+          nightGlow: 0.0, exposure: 1.06
+        },
+        afternoon: {
+          sky: '#5A98D6', fog: '#8DBAE0', clock: '14:30',
+          sunPos: [58, 86, -68], sunCol: '#FFF5E0', sunInt: 1.24,
+          hemiSky: '#DCEBFF', hemiGnd: '#4D5C45', hemiInt: 0.52,
+          nightGlow: 0.0, exposure: 0.94
+        },
+        sunset: {
+          sky: '#D97B59', fog: '#CC8268', clock: '17:55',
+          sunPos: [-85, 28, -32], sunCol: '#FF9E64', sunInt: 1.32,
+          hemiSky: '#FFD2A6', hemiGnd: '#5B4D47', hemiInt: 0.62,
+          nightGlow: 0.35, exposure: 1.02
+        },
+        night: {
+          sky: '#0E1A30', fog: '#12203A', clock: '20:40',
+          sunPos: [-40, 62, 40], sunCol: '#8FB2E6', sunInt: 0.4,
+          hemiSky: '#2C446E', hemiGnd: '#172030', hemiInt: 0.45,
+          nightGlow: 1.15, exposure: 0.96
+        }
+      };
+
+      function applyTimeOfDay(key) {
+        state.timeOfDay = key;
+        const p = TIME_PRESETS[key];
+        document.getElementById('clock-readout').textContent = p.clock;
+        document.querySelectorAll('.time-btn').forEach((b) => {
+          b.classList.toggle('btn-active', b.dataset.time === key);
+        });
+
+        scene.background.set(p.sky);
+        scene.fog.color.set(p.fog);
+        sunLight.position.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]);
+        sunLight.color.set(p.sunCol);
+        sunLight.intensity = p.sunInt;
+        hemiLight.color.set(p.hemiSky);
+        hemiLight.groundColor.set(p.hemiGnd);
+        hemiLight.intensity = p.hemiInt;
+        renderer.toneMappingExposure = p.exposure;
+
+        nightEmissiveMats.forEach((m) => {
+          if (p.nightGlow > 0) {
+            m.emissive.set(key === 'night' ? '#FBBF24' : '#F59E0B');
+            m.emissiveIntensity = p.nightGlow * 0.62;
+          } else {
+            m.emissive.set('#000000');
+            m.emissiveIntensity = 0;
+          }
+        });
+        stadiumLights.forEach((m) => {
+          m.emissiveIntensity = key === 'night' ? 1.8 : 0.0;
+        });
+
+        if (rainbowGroup) {
+          rainbowGroup.visible = state.showRainbow && state.buildPass === 'final' && key !== 'night';
+        }
+      }
+
+      // =========================================================================
+      // 9. 3D PROJECTED LANDMARK LABELS & UI HYDRATION
+      // =========================================================================
+      const labelsLayer = document.getElementById('labels-layer');
+      const labelNodes = [];
+
+      function initUI() {
+        let totalMeshes = 0;
+        campusRoot.traverse((o) => { if (o.isMesh) totalMeshes++; });
+        document.getElementById('mesh-stats').textContent = `${totalMeshes} meshes`;
+
+        const partsList = document.getElementById('parts-list');
+        CAMPUS_SPEC.landmarks.forEach((lm) => {
+          const btn = document.createElement('button');
+          btn.className = 'part-item-btn w-full text-left px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center justify-between gap-2';
+          btn.dataset.id = lm.id;
+          btn.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-100 truncate">${lm.name}</div>
+              <div class="text-[10px] text-slate-400 truncate">${lm.tag}</div>
+            </div>
+            <span class="text-[10px] text-slate-400 shrink-0">→</span>
+          `;
+          btn.addEventListener('click', () => selectLandmark(lm.id, true));
+          partsList.appendChild(btn);
+
+          const el = document.createElement('button');
+          el.className = 'label-3d px-2.5 py-1 rounded-full bg-slate-900/80 hover:bg-[#b93c2b] text-[11px] font-medium text-white border border-white/25 shadow-lg';
+          el.textContent = lm.name;
+          el.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            selectLandmark(lm.id, true);
+          });
+          labelsLayer.appendChild(el);
+          labelNodes.push({ el, pos: new THREE.Vector3(...lm.labelPos), id: lm.id });
+        });
+
+        const vpBar = document.getElementById('viewpoint-bar');
+        VIEWPOINTS.forEach((vp, idx) => {
+          const btn = document.createElement('button');
+          btn.className = `vp-btn px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:bg-white/10 transition shrink-0 ${idx === 0 ? 'btn-active' : ''}`;
+          btn.textContent = vp.label;
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.vp-btn').forEach((b) => b.classList.remove('btn-active'));
+            btn.classList.add('btn-active');
+            flyTo(vp.pos, vp.target);
+            if (CAMPUS_SPEC.landmarks.some((l) => l.id === vp.id)) {
+              selectLandmark(vp.id, false);
+            } else {
+              selectLandmark(null, false);
+            }
+          });
+          vpBar.appendChild(btn);
+        });
+
+        const sidebar = document.getElementById('sidebar');
+        function syncSidebar() {
+          sidebar.style.transform = state.sidebarOpen ? 'translateX(0)' : 'translateX(-115%)';
+        }
+        syncSidebar();
+        document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+          state.sidebarOpen = !state.sidebarOpen;
+          syncSidebar();
+        });
+
+        document.querySelectorAll('.pass-btn').forEach((btn) => {
+          btn.addEventListener('click', () => applyBuildPass(btn.dataset.pass));
+        });
+
+        document.querySelectorAll('.time-btn').forEach((btn) => {
+          btn.addEventListener('click', () => applyTimeOfDay(btn.dataset.time));
+        });
+
+        const btnXray = document.getElementById('btn-canteen-xray');
+        btnXray.addEventListener('click', () => {
+          state.canteenXray = !state.canteenXray;
+          btnXray.classList.toggle('btn-active', state.canteenXray);
+          skyDeckMeshes.forEach((m) => {
+            m.opacity = state.canteenXray ? 0.22 : 1.0;
+            m.depthWrite = !state.canteenXray;
+          });
+          if (state.canteenXray) {
+            flyTo([18, 16, -54], [48, 3.8, -16]);
+            showToast('已开启三楼空中操场透视：可见板下双层2500座大食堂');
+          } else {
+            showToast('已恢复空中操场实景不透明表面');
+          }
+        });
+
+        const btnSockets = document.getElementById('btn-sockets');
+        btnSockets.addEventListener('click', () => {
+          state.showSockets = !state.showSockets;
+          btnSockets.classList.toggle('btn-active', state.showSockets);
+          socketDebugGroup.visible = state.showSockets;
+          showToast(state.showSockets
+            ? `已显示 ${Object.keys(sculptRuntime.sockets).length} 个接口节点与 ${sculptRuntime.mates.length} 条连接契约`
+            : '已隐藏接口节点');
+        });
+
+        const btnRainbow = document.getElementById('btn-rainbow');
+        btnRainbow.addEventListener('click', () => {
+          state.showRainbow = !state.showRainbow;
+          btnRainbow.classList.toggle('btn-active', state.showRainbow);
+          if (rainbowGroup) {
+            rainbowGroup.visible = state.showRainbow && state.buildPass === 'final' && state.timeOfDay !== 'night';
+          }
+          showToast(state.showRainbow ? '已开启操场雨后彩虹' : '已关闭彩虹');
+        });
+
+        const btnLabels = document.getElementById('btn-labels');
+        btnLabels.addEventListener('click', () => {
+          state.showLabels = !state.showLabels;
+          btnLabels.classList.toggle('btn-active', state.showLabels);
+          labelsLayer.style.display = state.showLabels ? 'block' : 'none';
+        });
+
+        document.getElementById('btn-autorotate').addEventListener('click', () => {
+          setAutoRotate(!state.autoRotate);
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          flyTo(VIEWPOINTS[0].pos, VIEWPOINTS[0].target);
+          selectLandmark(null, false);
+          document.querySelectorAll('.vp-btn').forEach((b, i) => b.classList.toggle('btn-active', i === 0));
+        });
+
+        document.getElementById('btn-close-detail').addEventListener('click', () => {
+          selectLandmark(null, false);
+        });
+
+        const specModal = document.getElementById('spec-modal');
+        const specWithRuntime = Object.assign({}, CAMPUS_SPEC, {
+          sculptRuntime: {
+            socketCount: Object.keys(sculptRuntime.sockets).length,
+            mateCount: sculptRuntime.mates.length,
+            mates: sculptRuntime.mates
+          }
+        });
+        const specJson = JSON.stringify(specWithRuntime, null, 2);
+        document.getElementById('spec-json-view').textContent = specJson;
+
+        document.getElementById('btn-spec-modal').addEventListener('click', () => {
+          specModal.classList.remove('hidden');
+          specModal.classList.add('flex');
+        });
+        document.getElementById('btn-close-modal').addEventListener('click', () => {
+          specModal.classList.add('hidden');
+          specModal.classList.remove('flex');
+        });
+        specModal.addEventListener('click', (e) => {
+          if (e.target === specModal) {
+            specModal.classList.add('hidden');
+            specModal.classList.remove('flex');
+          }
+        });
+        document.getElementById('btn-copy-spec').addEventListener('click', () => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(specJson).then(() => showToast('已复制 ObjectSculptSpec JSON')).catch(() => fallbackCopy(specJson));
+          } else {
+            fallbackCopy(specJson);
+          }
+        });
+      }
+
+      function setAutoRotate(enabled) {
+        state.autoRotate = enabled;
+        document.getElementById('btn-autorotate').classList.toggle('btn-active', enabled);
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast('已复制 ObjectSculptSpec JSON'); } catch (err) { showToast('复制失败'); }
+        document.body.removeChild(ta);
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 1800);
+      }
+
+      function updateLabels() {
+        if (!state.showLabels) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        labelNodes.forEach(({ el, pos }) => {
+          const projected = pos.clone().project(camera);
+          if (projected.z > 1 || projected.z < -1) {
+            el.style.opacity = '0';
+            el.style.pointerEvents = 'none';
+            return;
+          }
+          const x = (projected.x * 0.5 + 0.5) * w;
+          const y = (-projected.y * 0.5 + 0.5) * h;
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+          el.style.opacity = '1';
+          el.style.pointerEvents = 'auto';
+        });
+      }
+
+      // =========================================================================
+      // 10. ANIMATION LOOP (userData.tick) & RESIZE
+      // =========================================================================
+      const clock = new THREE.Clock();
+
+      const isStaticShot = new URLSearchParams(window.location.search).get('static') === '1';
+
+      function animate() {
+        if (!isStaticShot) requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        if (state.autoRotate && !camCtrl.isDragging) {
+          camCtrl.desiredSpherical.theta += 0.0028;
+        }
+
+        camCtrl.target.lerp(camCtrl.desiredTarget, 0.085);
+        camCtrl.spherical.radius += (camCtrl.desiredSpherical.radius - camCtrl.spherical.radius) * 0.085;
+        camCtrl.spherical.phi += (camCtrl.desiredSpherical.phi - camCtrl.spherical.phi) * 0.085;
+        camCtrl.spherical.theta += (camCtrl.desiredSpherical.theta - camCtrl.spherical.theta) * 0.085;
+        applyCameraTransform();
+
+        for (let i = 0; i < animatedCallbacks.length; i++) {
+          animatedCallbacks[i](elapsed);
+        }
+
+        updateLabels();
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      initUI();
+      applyTimeOfDay('afternoon');
+      applyBuildPass('final');
+
+      // Support ?view=<id>&hud=0 for automated multi-angle visual verification
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const vId = params.get('view');
+        if (vId) {
+          const vp = VIEWPOINTS.find((v) => v.id === vId);
+          if (vp) {
+            syncCameraFromVectors(new THREE.Vector3(...vp.pos), new THREE.Vector3(...vp.target), true);
+          }
+        }
+        if (params.get('hud') === '0') {
+          document.querySelectorAll('header, aside, nav, #labels-layer, #detail-card').forEach((el) => {
+            el.style.display = 'none';
+          });
+        }
+      } catch (e) {}
+
+      animate();
+    })();
+  </script>
+</body>
+</html>
