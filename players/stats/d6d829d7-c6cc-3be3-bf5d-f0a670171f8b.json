@@ -1,29 +1,47 @@
 {
   "stats": {
+    "minecraft:dropped": {
+      "minecraft:red_banner": 1,
+      "minecraft:stripped_oak_log": 1
+    },
     "minecraft:killed": {
       "minecraft:chicken": 1
     },
     "minecraft:custom": {
-      "minecraft:time_since_rest": 16653,
-      "minecraft:walk_one_cm": 7088,
-      "minecraft:leave_game": 3,
+      "minecraft:interact_with_crafting_table": 1,
+      "minecraft:time_since_rest": 29371,
+      "minecraft:walk_one_cm": 14647,
+      "minecraft:leave_game": 4,
       "minecraft:mob_kills": 1,
-      "minecraft:play_time": 16653,
-      "minecraft:damage_dealt": 65,
-      "minecraft:jump": 77,
-      "minecraft:time_since_death": 16653,
-      "minecraft:sprint_one_cm": 15075,
-      "minecraft:open_chest": 1,
-      "minecraft:total_world_time": 16653,
-      "minecraft:fly_one_cm": 357612,
-      "minecraft:crouch_one_cm": 440,
-      "minecraft:sneak_time": 192
+      "minecraft:damage_dealt": 75,
+      "minecraft:play_time": 29371,
+      "minecraft:jump": 152,
+      "minecraft:time_since_death": 29371,
+      "minecraft:drop": 2,
+      "minecraft:open_barrel": 2,
+      "minecraft:sprint_one_cm": 28470,
+      "minecraft:open_chest": 2,
+      "minecraft:total_world_time": 29371,
+      "minecraft:fly_one_cm": 821009,
+      "minecraft:crouch_one_cm": 765,
+      "minecraft:sneak_time": 839,
+      "minecraft:climb_one_cm": 28
     },
     "minecraft:used": {
+      "minecraft:polished_andesite": 5,
       "minecraft:lava_bucket": 50,
+      "minecraft:cyan_stained_glass": 3,
       "minecraft:yellow_stained_glass": 3,
-      "minecraft:stripped_jungle_log": 1
+      "minecraft:spruce_shelf": 1,
+      "minecraft:chiseled_bookshelf": 1,
+      "minecraft:iron_door": 7,
+      "minecraft:stripped_jungle_log": 6
+    },
+    "minecraft:picked_up": {
+      "minecraft:red_banner": 1,
+      "minecraft:stripped_oak_log": 1,
+      "minecraft:chiseled_bookshelf": 1
     }
   },
-  "DataVersion": 4671
+  "DataVersion": 5023
 }

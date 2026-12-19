@@ -25,21 +25,21 @@
       "minecraft:pig": 1
     },
     "minecraft:custom": {
-      "minecraft:time_since_rest": 1467,
-      "minecraft:leave_game": 52,
+      "minecraft:time_since_rest": 1709,
+      "minecraft:leave_game": 53,
       "minecraft:damage_taken": 1520,
       "minecraft:mob_kills": 1,
       "minecraft:open_shulker_box": 10,
-      "minecraft:time_since_death": 1434,
+      "minecraft:time_since_death": 1676,
       "minecraft:inspect_dispenser": 1,
-      "minecraft:total_world_time": 2444282,
+      "minecraft:total_world_time": 2444524,
       "minecraft:crouch_one_cm": 89560,
       "minecraft:deaths": 2,
       "minecraft:climb_one_cm": 10,
       "minecraft:walk_one_cm": 955196,
       "minecraft:walk_under_water_one_cm": 27,
       "minecraft:damage_dealt": 338,
-      "minecraft:play_time": 2444282,
+      "minecraft:play_time": 2444524,
       "minecraft:jump": 4439,
       "minecraft:drop": 25,
       "minecraft:bell_ring": 35,
@@ -47,9 +47,9 @@
       "minecraft:sprint_one_cm": 527336,
       "minecraft:open_chest": 38,
       "minecraft:fall_one_cm": 16549,
-      "minecraft:fly_one_cm": 30022439,
+      "minecraft:fly_one_cm": 30028976,
       "minecraft:walk_on_water_one_cm": 2292,
-      "minecraft:sneak_time": 144264
+      "minecraft:sneak_time": 144272
     },
     "minecraft:used": {
       "minecraft:polished_tuff": 317,

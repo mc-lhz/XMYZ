@@ -1,17 +1,5 @@
 {
   "stats": {
-    "minecraft:picked_up": {
-      "minecraft:crossbow": 1,
-      "minecraft:wooden_axe": 1,
-      "minecraft:birch_sapling": 1,
-      "minecraft:netherite_spear": 1,
-      "minecraft:poppy": 5,
-      "minecraft:firework_rocket": 99,
-      "minecraft:cherry_sapling": 4,
-      "minecraft:pillager_spawn_egg": 2,
-      "minecraft:iron_ingot": 39,
-      "minecraft:wooden_spear": 2
-    },
     "minecraft:dropped": {
       "minecraft:polished_tuff_slab": 1,
       "minecraft:oak_leaves": 1,
@@ -38,24 +26,24 @@
       "minecraft:wooden_spear": 1
     },
     "minecraft:custom": {
-      "minecraft:time_since_rest": 932673,
-      "minecraft:walk_one_cm": 336327,
-      "minecraft:leave_game": 15,
+      "minecraft:time_since_rest": 943756,
+      "minecraft:walk_one_cm": 344525,
+      "minecraft:leave_game": 16,
       "minecraft:walk_under_water_one_cm": 18,
-      "minecraft:play_time": 932673,
-      "minecraft:damage_dealt": 90,
+      "minecraft:play_time": 943756,
+      "minecraft:damage_dealt": 100,
       "minecraft:open_shulker_box": 2,
-      "minecraft:jump": 3184,
-      "minecraft:time_since_death": 932306,
+      "minecraft:jump": 3252,
+      "minecraft:time_since_death": 943389,
       "minecraft:drop": 24,
       "minecraft:open_barrel": 1,
-      "minecraft:sprint_one_cm": 511940,
-      "minecraft:total_world_time": 932673,
+      "minecraft:sprint_one_cm": 524298,
+      "minecraft:total_world_time": 943756,
       "minecraft:swim_one_cm": 1103,
-      "minecraft:fly_one_cm": 7589877,
+      "minecraft:fly_one_cm": 7872440,
       "minecraft:walk_on_water_one_cm": 424,
-      "minecraft:crouch_one_cm": 35880,
-      "minecraft:sneak_time": 17477
+      "minecraft:crouch_one_cm": 36998,
+      "minecraft:sneak_time": 18092
     },
     "minecraft:used": {
       "minecraft:birch_sapling": 1,
@@ -71,7 +59,7 @@
       "minecraft:light_gray_concrete": 67,
       "minecraft:bone_meal": 19,
       "minecraft:cyan_stained_glass_pane": 12,
-      "minecraft:andesite_slab": 38,
+      "minecraft:andesite_slab": 126,
       "minecraft:dirt": 30,
       "minecraft:polished_granite": 358,
       "minecraft:packed_ice": 172,
@@ -94,6 +82,18 @@
       "minecraft:polished_andesite_slab": 103,
       "minecraft:bush": 10,
       "minecraft:smooth_stone_slab": 17
+    },
+    "minecraft:picked_up": {
+      "minecraft:crossbow": 1,
+      "minecraft:wooden_axe": 1,
+      "minecraft:birch_sapling": 1,
+      "minecraft:netherite_spear": 1,
+      "minecraft:poppy": 5,
+      "minecraft:firework_rocket": 99,
+      "minecraft:cherry_sapling": 4,
+      "minecraft:pillager_spawn_egg": 2,
+      "minecraft:iron_ingot": 39,
+      "minecraft:wooden_spear": 2
     }
   },
   "DataVersion": 5023
