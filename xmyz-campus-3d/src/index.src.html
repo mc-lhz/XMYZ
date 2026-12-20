@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>厦门一中 · 校园三维漫游</title>
+<meta name="description" content="福建省厦门第一中学（思明校区）三维校园，自由视角浏览。">
+<link rel="icon" href="data:,">
+<style>
+:root{--panel:rgba(16,22,28,.62);--line:rgba(255,255,255,.16);--txt:#f4f1e8;--sub:rgba(244,241,232,.74);--acc:#c8452c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fb9cf;color:var(--txt);
+  font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+#shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(8,14,20,.40),rgba(8,14,20,0) 20%,rgba(8,14,20,0) 72%,rgba(8,14,20,.36))}
+#title{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+#title b{display:block;font-size:22px;letter-spacing:.14em;font-weight:700}
+#title span{display:block;font-size:12px;color:var(--sub);letter-spacing:.08em;margin-top:2px}
+#tools{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px}
+button{font:inherit;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:999px;height:36px;padding:0 14px;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);cursor:pointer;transition:background .2s,border-color .2s,transform .1s}
+button:hover{background:rgba(40,52,62,.8)}
+button:active{transform:scale(.96)}
+button.on{background:var(--acc);border-color:transparent}
+#views{position:fixed;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:8px;padding:0 14px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+#views::-webkit-scrollbar{display:none}
+#views button{flex:0 0 auto;height:34px;padding:0 13px;font-size:13px}
+#compass{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 48px);width:46px;height:46px;border-radius:50%;
+  background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);cursor:pointer;padding:0}
+#compass i{position:absolute;left:50%;top:50%;width:0;height:0;margin:-15px 0 0 -7px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:15px solid #e2553a;transform-origin:7px 15px}
+#compass i::after{content:"";position:absolute;left:-7px;top:15px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:15px solid rgba(255,255,255,.55)}
+#hint{position:fixed;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 50px);transform:translateX(-50%);padding:7px 14px;border-radius:999px;background:var(--panel);
+  border:1px solid var(--line);font-size:12px;color:var(--sub);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .6s;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);max-width:calc(100vw - 28px);overflow:hidden;text-overflow:ellipsis}
+#hint.show{opacity:1}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#labels.off .lb{display:none}
+.lb{position:absolute;left:0;top:0;padding:3px 9px 4px;border-radius:6px;background:rgba(14,20,26,.68);border:1px solid rgba(255,255,255,.3);font-size:12px;letter-spacing:.06em;
+  white-space:nowrap;cursor:pointer;will-change:transform,opacity;pointer-events:auto;opacity:0}
+.lb::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:rgba(255,255,255,.6)}
+.lb.sel{background:var(--acc);border-color:transparent}
+.lb.place{background:rgba(255,255,255,.84);color:#1c252c;border-color:rgba(0,0,0,.12)}
+.lb.place::after{background:rgba(0,0,0,.35)}
+#help{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,10,14,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:9}
+#help[hidden]{display:none}
+#help .card{width:min(540px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;padding:20px 22px;border-radius:16px;background:rgba(18,24,30,.94);border:1px solid var(--line);touch-action:pan-y;-webkit-user-select:text;user-select:text}
+#help h2{margin:0 0 10px;font-size:17px;letter-spacing:.08em}
+#help table{width:100%;border-collapse:collapse;font-size:13px}
+#help td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08);vertical-align:top}
+#help td:first-child{color:var(--sub);white-space:nowrap;width:34%}
+#help p{margin:12px 0 0;font-size:12px;color:var(--sub);line-height:1.7}
+#help .close{margin-top:14px;width:100%}
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#1a2229;z-index:20;transition:opacity .7s}
+#loading.done{opacity:0;pointer-events:none}
+#loading p{margin:0;color:var(--sub);font-size:13px;letter-spacing:.1em}
+.spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:var(--acc);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#err{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;background:#1a2229;z-index:30;font-size:15px;line-height:1.8}
+#err[hidden]{display:none}
+@media (max-width:560px){#title b{font-size:18px}#title span{display:none}button{height:34px;padding:0 11px;font-size:13px}#tools{gap:6px}}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="厦门一中校园三维场景"></canvas>
+<img id="groundImg" src="__GROUND_URL__" crossorigin="anonymous" hidden alt="">
+<div id="labels"></div>
+<div id="shade"></div>
+<header id="title"><b>厦门一中</b><span>思明校区 · 校园三维漫游</span></header>
+<nav id="tools">
+  <button id="btnTour" type="button">漫游</button>
+  <button id="btnLabel" type="button" class="on">标注</button>
+  <button id="btnTime" type="button">上午</button>
+  <button id="btnHelp" type="button" aria-label="操作说明">?</button>
+</nav>
+<button id="compass" type="button" aria-label="指北针，点击回到鸟瞰"><i></i></button>
+<div id="hint"></div>
+<div id="views"></div>
+<div id="help" hidden>
+  <div class="card">
+    <h2>操作说明</h2>
+    <table>
+      <tr><td>旋转视角</td><td>鼠标左键拖动 / 单指滑动</td></tr>
+      <tr><td>前进后退</td><td>滚轮 / 双指捏合 / W S</td></tr>
+      <tr><td>平移</td><td>鼠标右键拖动 / 双指拖动 / A D</td></tr>
+      <tr><td>升降</td><td>E / 空格 上升，Q / C 下降</td></tr>
+      <tr><td>加速</td><td>按住 Shift</td></tr>
+      <tr><td>飞往某处</td><td>双击地面或建筑 / 点击楼名标注</td></tr>
+      <tr><td>预设视点</td><td>底部按钮；点指北针回到鸟瞰</td></tr>
+    </table>
+    <p>场景依据公开卫星影像、开放街图与校园地图资料整理：建筑轮廓为人工判读描摹，层高与部分楼名为估计值，东北侧地块在影像中处于施工期。仅供参考，不作测绘依据。</p>
+    <button class="close" type="button" id="btnClose">开始浏览</button>
+  </div>
+</div>
+<div id="loading"><div class="spin"></div><p>正在搭建校园…</p></div>
+<div id="err" hidden></div>
+<script type="module">
+/* 厦门一中（思明校区）三维校园 —— 自由视角浏览
+ * 场景全部由代码程序化生成：建筑体块由描摹轮廓挤出，贴图由 Canvas 绘制，
+ * 相机控制、标注、漫游与界面均为本文件自写，仅使用 three.js 核心库。 */
+const $ = (s) => document.querySelector(s);
+const DATA = /*__DATA__*/null;
+const GROUND_URL = '__GROUND_URL__';
+const isTouch = matchMedia('(pointer:coarse)').matches;
+const DEG = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+let seed = 20261219;
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+function fatal(msg) { $('#loading').classList.add('done'); const e = $('#err'); e.hidden = false; e.textContent = msg; }
+
+async function loadThree() {
+  const urls = [
+    'https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js',
+    'https://unpkg.com/three@0.160.0/build/three.module.min.js',
+    'https://registry.npmmirror.com/three/0.160.0/files/build/three.module.min.js',
+  ];
+  let last;
+  for (const url of urls) {
+    try {
+      const p = import(url);
+      p.catch(() => {});
+      return await Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))]);
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+let THREE;
+try { THREE = await loadThree(); }
+catch (e) { fatal('三维引擎脚本加载失败，请检查网络后刷新重试。'); throw e; }
+
+// ------------------------------------------------------------------ 渲染器 / 场景 / 相机
+const canvas = $('#gl');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { fatal('当前浏览器无法启用 WebGL，无法显示三维校园。请更换浏览器或设备后重试。'); throw e; }
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(pixelRatio);
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xc9dcee, 520, 3000);
+const camera = new THREE.PerspectiveCamera(55, 1, 1, 9000);
+camera.rotation.order = 'YXZ';
+
+// 本地米制 (x 东, y 北, h 高) → three 坐标 (X 东, Y 上, Z = -北)
+const P = (p, h = 0) => [p[0], h, -p[1]];
+const V = (x, y, h = 0) => new THREE.Vector3(x, h, -y);
+const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+
+// ------------------------------------------------------------------ 天空
+const skyU = {
+  top: { value: new THREE.Color(0x3f7cc4) }, hor: { value: new THREE.Color(0xc9dcee) }, bot: { value: new THREE.Color(0xaab8bc) },
+  sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff0da) },
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(7000, 32, 16),
+  new THREE.ShaderMaterial({
+    uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 bot; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vDir;
+      void main(){ vec3 d = normalize(vDir); float h = d.y;
+        vec3 c = mix(hor, top, pow(clamp(h,0.0,1.0), 0.5));
+        c = mix(c, bot, smoothstep(0.0, -0.18, h));
+        float s = max(dot(d, sunDir), 0.0);
+        c += sunCol * (pow(s, 600.0) * 1.4 + pow(s, 24.0) * 0.16);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  }));
+sky.renderOrder = -10; sky.frustumCulled = false;
+scene.add(sky);
+
+// ------------------------------------------------------------------ 光照
+const hemi = new THREE.HemisphereLight(0xdbeaff, 0x8e8676, 1.6);
+const sun = new THREE.DirectionalLight(0xfff0da, 2.35);
+sun.castShadow = true;
+sun.shadow.mapSize.set(isTouch ? 2048 : 4096, isTouch ? 2048 : 4096);
+Object.assign(sun.shadow.camera, { left: -380, right: 380, top: 380, bottom: -380, near: 100, far: 1700 });
+sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.6;
+scene.add(hemi, sun, sun.target);
+
+const TIMES = [
+  { n: '上午', az: 112, el: 42, sun: 0xfff0da, si: 2.35, hs: 0xdbeaff, hg: 0x8e8676, hi: 1.6, top: 0x3f7cc4, hor: 0xc9dcee, bot: 0xaab8bc, fog: 0xc9dcee },
+  { n: '正午', az: 178, el: 68, sun: 0xfffaf0, si: 2.6, hs: 0xe6f0ff, hg: 0x96907f, hi: 1.5, top: 0x3576c8, hor: 0xcfe3f4, bot: 0xb4c0c2, fog: 0xcfe3f4 },
+  { n: '傍晚', az: 250, el: 13, sun: 0xffb173, si: 2.3, hs: 0xc9c4e6, hg: 0x7c6c62, hi: 1.3, top: 0x56689f, hor: 0xf2c49c, bot: 0x9c8f8c, fog: 0xf2c49c },
+];
+let timeIdx = 0, timeTween = null;
+function sunVec(az, el) { const a = az * DEG, e = el * DEG; return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }
+function applyTime(T) {
+  const d = sunVec(T.az, T.el);
+  sun.position.copy(d).multiplyScalar(900); sun.target.position.set(0, 0, 0);
+  sun.color.set(T.sun); sun.intensity = T.si;
+  hemi.color.set(T.hs); hemi.groundColor.set(T.hg); hemi.intensity = T.hi;
+  skyU.top.value.set(T.top); skyU.hor.value.set(T.hor); skyU.bot.value.set(T.bot);
+  skyU.sunDir.value.copy(d); skyU.sunCol.value.set(T.sun);
+  scene.fog.color.set(T.fog);
+  renderer.shadowMap.needsUpdate = true;
+}
+applyTime(TIMES[0]);
+function setTime(i) {
+  timeIdx = i; $('#btnTime').textContent = TIMES[i].n;
+  const A = TIMES[(i + TIMES.length - 1) % TIMES.length], B = TIMES[i];
+  const mix = (a, b) => new THREE.Color(a).lerp(new THREE.Color(b), 0);
+  timeTween = { t: 0, A, B, sa: sunVec(A.az, A.el), sb: sunVec(B.az, B.el), ca: mix(A.sun, B.sun), cb: mix(B.sun, B.sun), ha: mix(A.hs, B.hs), hb: mix(B.hs, B.hs), ga: mix(A.hg, B.hg), gb: mix(B.hg, B.hg) };
+  const ta = mix(A.top, B.top), tb = mix(B.top, B.top), oa = mix(A.hor, B.hor), ob = mix(B.hor, B.hor), ba = mix(A.bot, B.bot), bb = mix(B.bot, B.bot), fa = mix(A.fog, B.fog), fb = mix(B.fog, B.fog);
+  Object.assign(timeTween, { ta, tb, oa, ob, ba, bb, fa, fb });
+}
+function tickTime(dt) {
+  const w = timeTween; if (!w) return;
+  w.t = Math.min(1, w.t + dt / 1.2); const k = ease(w.t), A = w.A, B = w.B;
+  sun.position.copy(w.sa).lerp(w.sb, k).normalize().multiplyScalar(900);
+  sun.color.copy(w.ca).lerp(w.cb, k); sun.intensity = lerp(A.si, B.si, k);
+  hemi.color.copy(w.ha).lerp(w.hb, k); hemi.groundColor.copy(w.ga).lerp(w.gb, k); hemi.intensity = lerp(A.hi, B.hi, k);
+  skyU.top.value.copy(w.ta).lerp(w.tb, k); skyU.hor.value.copy(w.oa).lerp(w.ob, k); skyU.bot.value.copy(w.ba).lerp(w.bb, k);
+  skyU.sunDir.value.copy(sun.position).normalize(); skyU.sunCol.value.copy(sun.color);
+  scene.fog.color.copy(w.fa).lerp(w.fb, k);
+  renderer.shadowMap.needsUpdate = true;
+  if (w.t >= 1) timeTween = null;
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ------------------------------------------------------------------ 几何工具
+const signedArea = (poly) => { let s = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+const ccw = (poly) => (signedArea(poly) < 0 ? poly.slice().reverse() : poly);
+function inPoly(x, y, poly) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+  }
+  return c;
+}
+const centroid = (poly) => { let x = 0, y = 0; for (const p of poly) { x += p[0]; y += p[1]; } return [x / poly.length, y / poly.length]; };
+function faceNormal(a, b, c) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(n[0], n[1], n[2]) || 1;
+  return [n[0] / l, n[1] / l, n[2] / l];
+}
+class MeshBuilder {
+  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; }
+  get n() { return this.pos.length / 3; }
+  vert(p, n, u, v, c) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.uv.push(u, v); this.col.push(c[0], c[1], c[2]); return this.n - 1; }
+  tri(a, b, c, n, ua, ub, uc, col) { const i = this.vert(a, n, ua[0], ua[1], col); this.vert(b, n, ub[0], ub[1], col); this.vert(c, n, uc[0], uc[1], col); this.idx.push(i, i + 1, i + 2); }
+  quad(a, b, c, d, n, ua, ub, uc, ud, col) { const i = this.vert(a, n, ua[0], ua[1], col); this.vert(b, n, ub[0], ub[1], col); this.vert(c, n, uc[0], uc[1], col); this.vert(d, n, ud[0], ud[1], col); this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
+  // 自动朝上的面（屋面、地面）
+  upTri(a, b, c, col, uvf) {
+    let n = faceNormal(a, b, c); if (n[1] < 0) { const t = b; b = c; c = t; n = [-n[0], -n[1], -n[2]]; }
+    const f = uvf || (() => [0, 0]);
+    this.tri(a, b, c, n, f(a), f(b), f(c), col);
+  }
+  upQuad(a, b, c, d, col, uvf) {
+    let n = faceNormal(a, b, c); if (n[1] < 0) { const t = b; b = d; d = t; n = [-n[0], -n[1], -n[2]]; }
+    const f = uvf || (() => [0, 0]);
+    this.quad(a, b, c, d, n, f(a), f(b), f(c), f(d), col);
+  }
+  mesh(mat, shadow = true) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setIndex(this.idx);
+    const m = new THREE.Mesh(g, mat); m.castShadow = shadow; m.receiveShadow = true; return m;
+  }
+}
+
+// ------------------------------------------------------------------ 程序化贴图
+function canvasTex(c, repeat = true) {
+  const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = Math.min(8, maxAniso); return t;
+}
+const FACADE = {
+  brick: { wall: '#a2533f', band: '#e9e3d6', brick: true, win: [58, 58, 140, 128], frame: '#f1ede4', mull: 2 },
+  redbrick: { wall: '#9a4a3a', band: null, brick: true, win: [86, 66, 84, 112], frame: '#e8e2d6', mull: 1 },
+  white: { wall: '#ece8df', band: '#d6d1c5', brick: false, win: [56, 60, 144, 124], frame: '#fbfaf6', mull: 2 },
+  dorm: { wall: '#f0ede6', band: '#a8523f', brick: false, win: [52, 70, 152, 112], frame: '#fbfaf6', mull: 2 },
+  generic: { wall: '#c9c6bf', band: '#b3b0a8', brick: false, win: [24, 84, 208, 92], frame: '#8f9aa0', mull: 3 },
+};
+function facadeTex(style) {
+  const S = FACADE[style] || FACADE.generic;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = S.wall; g.fillRect(0, 0, 256, 256);
+  if (S.brick) {
+    g.strokeStyle = 'rgba(0,0,0,.10)'; g.lineWidth = 1;
+    for (let y = 0; y < 256; y += 8) {
+      g.beginPath(); g.moveTo(0, y + .5); g.lineTo(256, y + .5); g.stroke();
+      for (let x = (y / 8 % 2) * 8; x < 256; x += 16) { g.beginPath(); g.moveTo(x + .5, y); g.lineTo(x + .5, y + 8); g.stroke(); }
+    }
+  }
+  if (S.band) { g.fillStyle = S.band; g.fillRect(0, 0, 256, 26); }
+  const [x, y, w, h] = S.win;
+  g.fillStyle = S.frame; g.fillRect(x - 5, y - 5, w + 10, h + 10);
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#5f7483'); gr.addColorStop(1, '#2f3d49'); g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.fillStyle = S.frame; for (let i = 1; i <= S.mull; i++) g.fillRect(x + w * i / (S.mull + 1) - 2, y, 4, h);
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x - 7, y + h + 5, w + 14, 3);
+  return canvasTex(c);
+}
+function roofTex(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  if (kind === 'waffle') { g.fillStyle = '#4a5457'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#e9e6de'; g.fillRect(0, 0, 128, 14); g.fillRect(0, 0, 14, 128); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(14, 14, 100, 100); }
+  else { g.fillStyle = '#cbc7bd'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#8d8a82'; g.fillRect(0, 64, 128, 64); }
+  return canvasTex(c);
+}
+
+// ------------------------------------------------------------------ 地表
+const G = DATA.ground, GW = G.x1 - G.x0, GH = G.y1 - G.y0, GCX = (G.x0 + G.x1) / 2, GCY = (G.y0 + G.y1) / 2;
+const F = DATA.features, TR = F.track, PT = F.pitch;
+const stadium = (cx, cy, r, half, n = 30) => {
+  const a = [];
+  for (let i = 0; i <= n; i++) { const t = Math.PI * i / n; a.push([cx + r * Math.cos(t), cy + half + r * Math.sin(t)]); }
+  for (let i = 0; i <= n; i++) { const t = Math.PI + Math.PI * i / n; a.push([cx + r * Math.cos(t), cy - half + r * Math.sin(t)]); }
+  return a;
+};
+const trackOuter = stadium(TR.cx, TR.cy, TR.r_out, TR.half);
+function fallbackGround() {
+  const W = 2048, H = Math.round(W * GH / GW), S = W / GW;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const X = (x) => (x - G.x0) * S, Y = (y) => (G.y1 - y) * S;
+  const path = (poly) => { g.beginPath(); poly.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); };
+  g.fillStyle = '#7c8576'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#8b9782'; path(DATA.campus); g.fill();
+  const RW = { primary: 16, secondary: 13, tertiary: 11, residential: 8, living_street: 7, unclassified: 7, service: 4, footway: 2, steps: 2, construction: 5 };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const r of DATA.roads) {
+    g.strokeStyle = (r.kind === 'footway' || r.kind === 'steps') ? '#a9a79c' : '#bdbab0'; g.lineWidth = (RW[r.kind] || 6) * S;
+    g.beginPath(); r.pts.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.stroke();
+  }
+  g.fillStyle = '#b4543c'; path(trackOuter); g.fill();
+  g.fillStyle = '#3d7a47'; g.fillRect(X(PT.cx - PT.w / 2), Y(PT.cy + PT.l / 2), PT.w * S, PT.l * S);
+  g.fillStyle = '#3f6fa5'; path(F.juniorTrack); g.fill();
+  g.fillStyle = '#4a8a4a'; path(F.juniorPitch); g.fill();
+  g.fillStyle = '#5aa9c9'; path(F.pool.poly); g.fill();
+  for (const b of DATA.buildings) { if (b.poly.length < 3) continue; g.fillStyle = /^#/.test(b.roof) ? b.roof : '#8a8a86'; path(b.poly); g.fill(); }
+  g.fillStyle = 'rgba(52,92,52,.85)';
+  for (const t of DATA.trees) { g.beginPath(); g.arc(X(t[0]), Y(t[1]), 2.6 * t[2] * S, 0, 6.3); g.fill(); }
+  return c;
+}
+function groundGeo() {
+  const m = 70, xs = [-GW / 2, -GW / 2 + m, GW / 2 - m, GW / 2], ys = [-GH / 2, -GH / 2 + m, GH / 2 - m, GH / 2];
+  const pos = [], uv = [], col = [], idx = [];
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const x = xs[i], y = ys[j]; pos.push(x, 0, -y); uv.push(x / GW + .5, y / GH + .5);
+    const inner = (i === 1 || i === 2) && (j === 1 || j === 2); col.push(1, 1, 1, inner ? 1 : 0);
+  }
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const a = j * 4 + i, b = a + 1, c = a + 5, d = a + 4; idx.push(a, b, c, a, c, d); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const fbCanvas = fallbackGround();
+const fbTex = canvasTex(fbCanvas, false);
+const groundMat = new THREE.MeshStandardMaterial({ map: fbTex, roughness: 1, metalness: 0, vertexColors: true, transparent: true });
+const ground = new THREE.Mesh(groundGeo(), groundMat);
+ground.position.set(GCX, 0, -GCY); ground.receiveShadow = true; scene.add(ground);
+const SK = 900;
+const skirtMat = new THREE.MeshStandardMaterial({ map: fbTex, roughness: 1, metalness: 0 });
+const skirt = new THREE.Mesh(new THREE.PlaneGeometry(GW + SK, GH + SK), skirtMat);
+skirt.rotation.x = -Math.PI / 2; skirt.position.set(GCX, -0.5, -GCY); skirt.receiveShadow = true; scene.add(skirt);
+const base = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000), new THREE.MeshStandardMaterial({ color: 0x707666, roughness: 1, metalness: 0 }));
+base.rotation.x = -Math.PI / 2; base.position.y = -1.2; scene.add(base);
+
+let groundReady = false;
+function setGroundImage(img) {
+  const small = isTouch || Math.min(screen.width, screen.height) < 700;
+  const W = small ? 2048 : img.naturalWidth, H = Math.round(W * img.naturalHeight / GW * (GH / GH));
+  const c = document.createElement('canvas'); c.width = W; c.height = Math.round(W * GH / GW); const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+  const t = canvasTex(c, false);
+  groundMat.map = t; groundMat.needsUpdate = true;
+  const b = document.createElement('canvas'); b.width = 128; b.height = Math.round(128 * GH / GW); const gb = b.getContext('2d');
+  gb.imageSmoothingQuality = 'high'; gb.drawImage(img, 0, 0, b.width, b.height);
+  const tb = canvasTex(b); tb.wrapS = tb.wrapT = THREE.MirroredRepeatWrapping; tb.repeat.set((GW + SK) / GW, (GH + SK) / GH);
+  skirtMat.map = tb; skirtMat.needsUpdate = true;
+  groundReady = true;
+}
+// 地表卫星贴图由页面里的 <img> 提供（加载失败、跨域受限或迟迟不到时先退回程序化地表，贴图到了再换上）
+const gImg = $('#groundImg');
+const done = () => { groundReady = true; };
+let gTimer = 0;
+const onGround = () => { clearTimeout(gTimer); try { setGroundImage(gImg); } catch (e) { done(); } };
+const onGroundFail = () => { clearTimeout(gTimer); done(); };
+if (gImg.complete && gImg.naturalWidth > 0) onGround();
+else { gTimer = setTimeout(done, 15000); gImg.addEventListener('load', onGround, { once: true }); gImg.addEventListener('error', onGroundFail, { once: true }); }
+
+// ------------------------------------------------------------------ 建筑
+const BAY = 4, FLOOR = 3.6;
+const wallMB = {}, roofMB = new MeshBuilder(), parMB = new MeshBuilder(), wafMB = new MeshBuilder(), strMB = new MeshBuilder(), domeMB = new MeshBuilder();
+const wb = (style) => (wallMB[style] ||= new MeshBuilder());
+const OSM_H = { hotel: 30, hospital: 18, apartments: 24, commercial: 15, house: 9, yes: 12 };
+const OSM_ROOF = { hotel: '#b3aa9c', hospital: '#d6d2c8', apartments: '#9a9a96', commercial: '#a9a59c', house: '#a5674f', yes: '#c9c2b4' };
+const buildings = [];
+for (const b of DATA.buildings) buildings.push(b);
+for (const o of DATA.osmBuildings) {
+  const poly = o.poly.slice(0, -1).map((p) => [p[0], p[1]]);
+  buildings.push({ id: o.id, name: '', style: 'generic', h: o.kind === 'yes' ? 16 : (OSM_H[o.kind] || 10), roof: OSM_ROOF[o.kind] || '#8f8f8b', roofType: 'flat', poly, osm: true });
+}
+function addWalls(mb, poly, h, tint) {
+  let u = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const A = poly[i], B = poly[(i + 1) % poly.length], dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
+    if (len < 0.3) continue;
+    const n = [dy / len, 0, dx / len], bays = Math.max(1, Math.round(len / BAY)), u1 = u + bays, v1 = h / FLOOR;
+    mb.quad(P(A), P(B), P(B, h), P(A, h), n, [u, 0], [u1, 0], [u1, v1], [u, v1], tint);
+    u = u1;
+  }
+}
+function flatRoof(mb, poly, h, col, uvf) {
+  const tris = THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[0], p[1])), []);
+  for (const t of tris) mb.upTri(P(poly[t[0]], h), P(poly[t[1]], h), P(poly[t[2]], h), col, uvf);
+}
+function parapet(poly, h, col) {
+  for (let i = 0; i < poly.length; i++) {
+    const A = poly[i], B = poly[(i + 1) % poly.length], dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
+    if (len < 0.3) continue;
+    parMB.quad(P(A, h), P(B, h), P(B, h + 0.9), P(A, h + 0.9), [dy / len, 0, dx / len], [0, 0], [0, 0], [0, 0], [0, 0], col);
+  }
+}
+function pitchRoof(poly, h, col, gableCol, kind) {
+  const L = Math.hypot(poly[1][0] - poly[0][0], poly[1][1] - poly[0][1]), Wd = Math.hypot(poly[2][0] - poly[1][0], poly[2][1] - poly[1][1]);
+  const long = L >= Wd, A = long ? poly : [poly[1], poly[2], poly[3], poly[0]], l = long ? L : Wd, w = long ? Wd : L;
+  const e = [(A[1][0] - A[0][0]) / l, (A[1][1] - A[0][1]) / l];
+  const m0 = [(A[0][0] + A[3][0]) / 2, (A[0][1] + A[3][1]) / 2], m1 = [(A[1][0] + A[2][0]) / 2, (A[1][1] + A[2][1]) / 2];
+  const cx = (A[0][0] + A[1][0] + A[2][0] + A[3][0]) / 4, cy = (A[0][1] + A[1][1] + A[2][1] + A[3][1]) / 4;
+  const E = A.map((p) => { const dx = p[0] - cx, dy = p[1] - cy, d = Math.hypot(dx, dy) || 1; return [p[0] + dx / d * 0.8, p[1] + dy / d * 0.8]; });
+  const rh = h + Math.min(w / 2, 6) * 0.5;
+  if (kind === 'gable') {
+    const r0 = P(m0, rh), r1 = P(m1, rh);
+    roofMB.upQuad(P(E[0], h), P(E[1], h), r1, r0, col);
+    roofMB.upQuad(P(E[2], h), P(E[3], h), r0, r1, col);
+    const n0 = (() => { const dx = A[0][0] - A[3][0], dy = A[0][1] - A[3][1], l2 = Math.hypot(dx, dy); return [dy / l2, 0, dx / l2]; })();
+    const n1 = (() => { const dx = A[2][0] - A[1][0], dy = A[2][1] - A[1][1], l2 = Math.hypot(dx, dy); return [dy / l2, 0, dx / l2]; })();
+    roofMB.tri(P(A[3], h), P(A[0], h), r0, n0, [0, 0], [0, 0], [0, 0], gableCol);
+    roofMB.tri(P(A[1], h), P(A[2], h), r1, n1, [0, 0], [0, 0], [0, 0], gableCol);
+  } else {
+    const inset = Math.min(w / 2, l * 0.4);
+    const q0 = [m0[0] + e[0] * inset, m0[1] + e[1] * inset], q1 = [m1[0] - e[0] * inset, m1[1] - e[1] * inset];
+    roofMB.upQuad(P(E[0], h), P(E[1], h), P(q1, rh), P(q0, rh), col);
+    roofMB.upQuad(P(E[2], h), P(E[3], h), P(q0, rh), P(q1, rh), col);
+    roofMB.upTri(P(E[3], h), P(E[0], h), P(q0, rh), col);
+    roofMB.upTri(P(E[1], h), P(E[2], h), P(q1, rh), col);
+  }
+}
+const GABLE = { brick: lin('#a2533f'), redbrick: lin('#9a4a3a'), white: lin('#e9e5dc'), dorm: lin('#ece8df'), generic: lin('#c9c6bf') };
+const WHITE = lin('#ece8df'), GLASS = lin('#4c6472'), SEAT = lin('#55626e');
+for (const b of buildings) {
+  const poly = ccw(b.poly);
+  if (poly.length < 3) continue;
+  const k = 0.93 + rnd() * 0.1, tint = [k, k, k], roofCol = /^#/.test(b.roof) ? lin(b.roof) : lin('#8a8a86');
+  b.c = centroid(poly);
+  if (b.roofType === 'gym') {            // 体育馆：西立面高、东端低的扇形屋面（poly 逆时针：南角、东端、北角）
+    const A = poly[0], B = poly[1], C = poly[2], M = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2];
+    const hA = b.h - 2, hB = b.h - 8, hM = b.h + 2, Z = [0, 0];
+    roofMB.upTri(P(A, hA), P(B, hB), P(M, hM), lin('#f1efe8'));
+    roofMB.upTri(P(M, hM), P(B, hB), P(C, hA), lin('#dad8d0'));
+    roofMB.tri(P(C, hA), P(A, hA), P(M, hM), [-1, 0, 0], Z, Z, Z, WHITE);
+    const wl = Math.hypot(A[0] - C[0], A[1] - C[1]), WN = Math.round(wl / 7.5), wm = 0.9 / wl;   // 西立面：竖向分格 + 玻璃带
+    const wp = (t, h) => P([lerp(C[0], A[0], t), lerp(C[1], A[1], t)], h);
+    const wq = (t0, t1, f0, f1, col) => roofMB.quad(wp(t0, hA * f0), wp(t1, hA * f0), wp(t1, hA * f1), wp(t0, hA * f1), [-1, 0, 0], Z, Z, Z, Z, col);
+    for (let i = 0; i < WN; i++) {
+      const t0 = i / WN, t1 = (i + 1) / WN;
+      wq(t0, t0 + wm, 0, 1, WHITE); wq(t1 - wm, t1, 0, 1, WHITE);
+      wq(t0 + wm, t1 - wm, 0, 0.3, WHITE); wq(t0 + wm, t1 - wm, 0.3, 0.72, GLASS); wq(t0 + wm, t1 - wm, 0.72, 1, WHITE);
+    }
+    const dn = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); return [dy / l, 0, dx / l]; };
+    for (const [p, q, hp, hq] of [[A, B, hA, hB], [B, C, hB, hA]]) {
+      const n = dn(p, q);
+      const strip = (f0, f1, col) => roofMB.quad(P(p, hp * f0), P(q, hq * f0), P(q, hq * f1), P(p, hp * f1), n, Z, Z, Z, Z, col);
+      strip(0, 0.34, WHITE); strip(0.34, 0.72, GLASS); strip(0.72, 1, WHITE);
+    }
+    continue;
+  }
+  if (b.roofType === 'stand') {          // 西看台：看台基座 + 弧形挑棚
+    addWalls(wb(b.style), poly, 8, tint);
+    flatRoof(roofMB, poly, 8, SEAT);
+    const ys = poly.map((p) => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), NV = 14, NU = 10, rows = [];
+    for (let j = 0; j <= NV; j++) {
+      const y = lerp(y0, y1, j / NV); let xa = Infinity, xb = -Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i], q = poly[(i + 1) % poly.length];
+        if ((p[1] - y) * (q[1] - y) <= 0 && p[1] !== q[1]) { const x = p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]); xa = Math.min(xa, x); xb = Math.max(xb, x); }
+      }
+      if (xa > xb) { rows.push(null); continue; }
+      const row = [];
+      for (let i = 0; i <= NU; i++) { const u = i / NU; row.push(P([lerp(xa, xb, u), y], 10.5 + 6.5 * Math.sin(u * Math.PI * 0.56) / Math.sin(Math.PI * 0.56))); }
+      rows.push(row);
+    }
+    for (let j = 0; j < NV; j++) { const r0 = rows[j], r1 = rows[j + 1]; if (!r0 || !r1) continue; for (let i = 0; i < NU; i++) roofMB.upQuad(r0[i], r0[i + 1], r1[i + 1], r1[i], WHITE); }
+    continue;
+  }
+  if (b.roofType === 'dome') {           // 穹顶：圆柱 + 半球
+    const c = poly[0], r = b.r || 4.5, hh = b.h - r * 0.6, N = 28;
+    for (let i = 0; i < N; i++) {
+      const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
+      const p0 = [c[0] + r * Math.cos(a0), c[1] + r * Math.sin(a0)], p1 = [c[0] + r * Math.cos(a1), c[1] + r * Math.sin(a1)];
+      const n = [Math.cos((a0 + a1) / 2), 0, -Math.sin((a0 + a1) / 2)];
+      domeMB.quad(P(p0), P(p1), P(p1, hh), P(p0, hh), n, [0, 0], [1, 0], [1, 1], [0, 1], WHITE);
+      const M = 6;
+      for (let j = 0; j < M; j++) {
+        const e0 = j / M * Math.PI / 2, e1 = (j + 1) / M * Math.PI / 2;
+        const pt = (a, e) => P([c[0] + r * Math.cos(e) * Math.cos(a), c[1] + r * Math.cos(e) * Math.sin(a)], hh + r * Math.sin(e));
+        const nn = [Math.cos((e0 + e1) / 2) * Math.cos((a0 + a1) / 2), Math.sin((e0 + e1) / 2), -Math.cos((e0 + e1) / 2) * Math.sin((a0 + a1) / 2)];
+        domeMB.quad(pt(a0, e0), pt(a1, e0), pt(a1, e1), pt(a0, e1), nn, [0, 0], [0, 0], [0, 0], [0, 0], WHITE);
+      }
+    }
+    continue;
+  }
+  addWalls(wb(b.style), poly, b.h, tint);
+  if (b.roofType === 'gable' || b.roofType === 'hip') { if (poly.length === 4) pitchRoof(poly, b.h, roofCol, GABLE[b.style] || GABLE.generic, b.roofType); else flatRoof(roofMB, poly, b.h, roofCol); }
+  else if (b.roofType === 'waffle') { const uvf = (p) => [p[0] / 4.5, p[1] / 4.5]; flatRoof(wafMB, poly, b.h, [1, 1, 1], uvf); parapet(poly, b.h, roofCol); }
+  else if (b.roofType === 'stripe') {
+    const A = poly[0], e1 = poly[1], e2 = poly[3];
+    const L = Math.hypot(e1[0] - A[0], e1[1] - A[1]), Wd = Math.hypot(e2[0] - A[0], e2[1] - A[1]);
+    const ux = (e1[0] - A[0]) / L, uy = (e1[1] - A[1]) / L, vx = (e2[0] - A[0]) / Wd, vy = (e2[1] - A[1]) / Wd;
+    const uvf = (p) => { const dx = p[0] - A[0], dy = p[1] - A[1]; return [(dx * ux + dy * uy) / 4, (dx * vx + dy * vy) / Wd]; };
+    flatRoof(strMB, poly, b.h, [1, 1, 1], uvf); parapet(poly, b.h, roofCol);
+  } else { flatRoof(roofMB, poly, b.h, roofCol); parapet(poly, b.h, roofCol.map((v) => Math.min(1, v * 1.12 + 0.03))); }
+}
+const wallMats = {};
+for (const s of Object.keys(wallMB)) wallMats[s] = new THREE.MeshStandardMaterial({ map: facadeTex(s), vertexColors: true, roughness: 0.86, metalness: 0 });
+for (const s of Object.keys(wallMB)) scene.add(wallMB[s].mesh(wallMats[s]));
+scene.add(roofMB.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })));
+scene.add(parMB.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide })));
+scene.add(wafMB.mesh(new THREE.MeshStandardMaterial({ map: roofTex('waffle'), roughness: 0.7, metalness: 0.1 })));
+scene.add(strMB.mesh(new THREE.MeshStandardMaterial({ map: roofTex('stripe'), roughness: 0.9, metalness: 0 })));
+scene.add(domeMB.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 })));
+
+// ------------------------------------------------------------------ 围墙
+(function campusWall() {
+  const mb = new MeshBuilder(), H = 2.3, col = lin('#9a4a3a'), cap = lin('#e6e0d2');
+  const solid = [trackOuter, F.juniorTrack, F.pool.poly, [PT.cx - PT.w / 2, PT.cy - PT.l / 2], [PT.cx + PT.w / 2, PT.cy - PT.l / 2], [PT.cx + PT.w / 2, PT.cy + PT.l / 2], [PT.cx - PT.w / 2, PT.cy + PT.l / 2]].filter(Boolean);
+  const blocked = (x, y) => {
+    if (Math.hypot(x - 27, y - 134) < 10) return true;
+    for (const b of buildings) { if (b.poly.length < 3) continue; if (inPoly(x, y, b.poly) || inPoly(x + 1.6, y, b.poly) || inPoly(x - 1.6, y, b.poly) || inPoly(x, y + 1.6, b.poly) || inPoly(x, y - 1.6, b.poly)) return true; }
+    for (const s of solid) if (inPoly(x, y, s)) return true;
+    return false;
+  };
+  const poly = DATA.campus, STEP = 1;
+  for (let i = 0; i < poly.length - 1; i++) {
+    const a = poly[i], b = poly[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(len / STEP);
+    let run = [];
+    const flush = () => {
+      if (run.length >= 3) {
+        const p = run[0], q = run[run.length - 1], dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, nn = [dy / l, 0, dx / l];
+        mb.quad(P(p), P(q), P(q, H), P(p, H), nn, [0, 0], [0, 0], [0, 0], [0, 0], col);
+        mb.quad(P(p, H), P(q, H), P(q, H + 0.25), P(p, H + 0.25), nn, [0, 0], [0, 0], [0, 0], [0, 0], cap);
+      }
+      run = [];
+    };
+    for (let j = 0; j <= n; j++) { const x = lerp(a[0], b[0], j / n), y = lerp(a[1], b[1], j / n); if (blocked(x, y)) flush(); else run.push([x, y]); }
+    flush();
+  }
+  scene.add(mb.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide })));
+})();
+
+// ------------------------------------------------------------------ 运动场地（矢量重绘）
+function overlayMat(color, opacity = 1, rough = 0.95) {
+  return new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: rough, metalness: 0, transparent: opacity < 1, opacity, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+}
+function addOverlay(mb, color, opacity, y, rough) { const m = mb.mesh(overlayMat(color, opacity, rough), false); m.position.y = y; scene.add(m); return m; }
+const WHITE_L = [1, 1, 1];
+function strip(mb, ax, ay, bx, by, w, col = WHITE_L) {
+  const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, nx = -dy / l * w / 2, ny = dx / l * w / 2;
+  mb.upQuad(P([ax + nx, ay + ny]), P([bx + nx, by + ny]), P([bx - nx, by - ny]), P([ax - nx, ay - ny]), col);
+}
+function polyFill(mb, poly, col) {
+  const tris = THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(p[0], p[1])), []);
+  for (const t of tris) mb.upTri(P(poly[t[0]]), P(poly[t[1]]), P(poly[t[2]]), col);
+}
+function ringStrip(mb, inner, outer, col = WHITE_L) { const n = inner.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n; mb.upQuad(P(inner[i]), P(inner[j]), P(outer[j]), P(outer[i]), col); } }
+function arcStrip(mb, cx, cy, r, w, a0, a1, n = 40, col = WHITE_L) {
+  for (let i = 0; i < n; i++) {
+    const t0 = lerp(a0, a1, i / n), t1 = lerp(a0, a1, (i + 1) / n), r0 = r - w / 2, r1 = r + w / 2;
+    mb.upQuad(P([cx + r0 * Math.cos(t0), cy + r0 * Math.sin(t0)]), P([cx + r0 * Math.cos(t1), cy + r0 * Math.sin(t1)]), P([cx + r1 * Math.cos(t1), cy + r1 * Math.sin(t1)]), P([cx + r1 * Math.cos(t0), cy + r1 * Math.sin(t0)]), col);
+  }
+}
+(function sports() {
+  // 400 米田径场
+  const t = new MeshBuilder(), red = lin('#b4543c');
+  ringStrip(t, stadium(TR.cx, TR.cy, TR.r_in, TR.half), trackOuter, red);
+  addOverlay(t, '#ffffff', 1, 0.06);
+  const ln = new MeshBuilder();
+  for (let k = 0; k <= 8; k++) { const r = lerp(TR.r_in, TR.r_out, k / 8); ringStrip(ln, stadium(TR.cx, TR.cy, r - 0.06, TR.half), stadium(TR.cx, TR.cy, r + 0.06, TR.half)); }
+  // 足球场
+  const p = new MeshBuilder(), x0 = PT.cx - PT.w / 2, x1 = PT.cx + PT.w / 2, y0 = PT.cy - PT.l / 2, y1 = PT.cy + PT.l / 2;
+  const g1 = lin('#3f7d49'), g2 = lin('#478a51'), NB = 18;
+  for (let i = 0; i < NB; i++) { const ya = lerp(y0, y1, i / NB), yb = lerp(y0, y1, (i + 1) / NB); p.upQuad(P([x0, ya]), P([x1, ya]), P([x1, yb]), P([x0, yb]), i % 2 ? g1 : g2); }
+  addOverlay(p, '#ffffff', 1, 0.06);
+  const LW = 0.16;
+  strip(ln, x0, y0, x1, y0, LW); strip(ln, x1, y0, x1, y1, LW); strip(ln, x1, y1, x0, y1, LW); strip(ln, x0, y1, x0, y0, LW);
+  strip(ln, x0, PT.cy, x1, PT.cy, LW); arcStrip(ln, PT.cx, PT.cy, PT.r, LW, 0, Math.PI * 2, 56);
+  for (const s of [-1, 1]) {
+    const ye = PT.cy + s * PT.l / 2, yp = ye - s * PT.pen_d, yg = ye - s * PT.ga_d;
+    strip(ln, PT.cx - PT.pen_w / 2, ye, PT.cx - PT.pen_w / 2, yp, LW); strip(ln, PT.cx + PT.pen_w / 2, ye, PT.cx + PT.pen_w / 2, yp, LW); strip(ln, PT.cx - PT.pen_w / 2, yp, PT.cx + PT.pen_w / 2, yp, LW);
+    strip(ln, PT.cx - PT.ga_w / 2, ye, PT.cx - PT.ga_w / 2, yg, LW); strip(ln, PT.cx + PT.ga_w / 2, ye, PT.cx + PT.ga_w / 2, yg, LW); strip(ln, PT.cx - PT.ga_w / 2, yg, PT.cx + PT.ga_w / 2, yg, LW);
+    arcStrip(ln, PT.cx, ye - s * 11, 9.15, LW, s > 0 ? Math.PI : 0, s > 0 ? Math.PI * 2 : Math.PI, 24);
+    arcStrip(ln, PT.cx, ye - s * 11, 0.18, 0.36, 0, Math.PI * 2, 10);
+  }
+  // 篮球场
+  for (const c of F.courts) {
+    const th = c.th * DEG, ux = Math.cos(th), uy = Math.sin(th), vx = -uy, vy = ux;
+    const L = (a, b) => [c.cx + ux * a + vx * b, c.cy + uy * a + vy * b];
+    const rectPoly = (a0, b0, a1, b1) => [L(a0, b0), L(a1, b0), L(a1, b1), L(a0, b1)];
+    const m = new MeshBuilder(); polyFill(m, rectPoly(-c.l / 2 - 1.5, -c.w / 2 - 1.5, c.l / 2 + 1.5, c.w / 2 + 1.5), [1, 1, 1]);
+    addOverlay(m, c.lines ? '#4f8a6a' : '#3c5f8c', c.lines ? 0.92 : 0.55, 0.07);
+    if (!c.lines) continue;
+    const k = new MeshBuilder(); polyFill(k, rectPoly(-c.l / 2, -2.45, -c.l / 2 + 5.8, 2.45), [1, 1, 1]); polyFill(k, rectPoly(c.l / 2 - 5.8, -2.45, c.l / 2, 2.45), [1, 1, 1]);
+    addOverlay(k, '#b4543c', 0.95, 0.085);
+    const s = (a0, b0, a1, b1) => { const p0 = L(a0, b0), p1 = L(a1, b1); strip(ln, p0[0], p0[1], p1[0], p1[1], 0.12); };
+    const hl = c.l / 2, hw = c.w / 2;
+    s(-hl, -hw, hl, -hw); s(hl, -hw, hl, hw); s(hl, hw, -hl, hw); s(-hl, hw, -hl, -hw); s(0, -hw, 0, hw);
+    for (const e of [-1, 1]) { s(e * hl, -2.45, e * (hl - 5.8), -2.45); s(e * hl, 2.45, e * (hl - 5.8), 2.45); s(e * (hl - 5.8), -2.45, e * (hl - 5.8), 2.45); }
+    arcStrip(ln, c.cx, c.cy, 1.8, 0.12, 0, Math.PI * 2, 28);
+  }
+  // 初中部操场
+  const jt = new MeshBuilder(); polyFill(jt, ccw(F.juniorTrack), [1, 1, 1]); addOverlay(jt, '#3f6fa5', 0.78, 0.06);
+  const jp = new MeshBuilder(); polyFill(jp, ccw(F.juniorPitch), [1, 1, 1]); addOverlay(jp, '#4a8a4a', 0.85, 0.075);
+  const jl = F.juniorPitch, n = jl.length;
+  for (let i = 0; i < n; i++) strip(ln, jl[i][0], jl[i][1], jl[(i + 1) % n][0], jl[(i + 1) % n][1], 0.22);
+  const m0 = [(jl[0][0] + jl[1][0]) / 2, (jl[0][1] + jl[1][1]) / 2], m1 = [(jl[2][0] + jl[3][0]) / 2, (jl[2][1] + jl[3][1]) / 2];
+  strip(ln, m0[0], m0[1], m1[0], m1[1], 0.22); arcStrip(ln, F.juniorCenter[0], F.juniorCenter[1], 5.5, 0.22, 0, Math.PI * 2, 36);
+  // 蓝色水面 / 平台
+  const pool = new MeshBuilder(); polyFill(pool, ccw(F.pool.poly), [1, 1, 1]); addOverlay(pool, '#5aa9c9', 0.9, 0.1, 0.35);
+  const pl = F.pool.poly; for (let i = 0; i < pl.length; i++) strip(ln, pl[i][0], pl[i][1], pl[(i + 1) % pl.length][0], pl[(i + 1) % pl.length][1], 0.5);
+  addOverlay(ln, '#f4f2ea', 1, 0.1);
+})();
+
+// ------------------------------------------------------------------ 树木（实例化）
+(function trees() {
+  const list = DATA.trees, n = list.length;
+  const tg = new THREE.CylinderGeometry(0.2, 0.3, 1, 5); tg.translate(0, 0.5, 0);
+  const cg = new THREE.IcosahedronGeometry(1, 1);
+  const trunk = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 1 }), n);
+  const crown = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }), n);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const [x, y, k] = list[i], H = (6 + rnd() * 5) * k, R = (2.1 + rnd() * 1.6) * k;
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
+    p.set(x, 0, -y); s.set(1, Math.max(2, H - R * 0.9), 1); m.compose(p, q, s); trunk.setMatrixAt(i, m);
+    p.set(x + (rnd() - .5) * R * 0.3, H - R * 0.55, -y + (rnd() - .5) * R * 0.3); s.set(R, R * (0.72 + rnd() * 0.25), R); m.compose(p, q, s); crown.setMatrixAt(i, m);
+    col.setHSL(0.27 + rnd() * 0.07, 0.3 + rnd() * 0.14, 0.15 + rnd() * 0.09); crown.setColorAt(i, col);
+  }
+  crown.instanceColor.needsUpdate = true; trunk.castShadow = false; crown.castShadow = true; crown.receiveShadow = true; trunk.receiveShadow = true;
+  scene.add(trunk, crown);
+})();
+
+// ------------------------------------------------------------------ 标注
+const labels = [];
+function addLabel(text, pos, opt = {}) {
+  const el = document.createElement('div'); el.className = 'lb' + (opt.place ? ' place' : ''); el.textContent = text; $('#labels').appendChild(el);
+  const L = { el, pos, maxD: opt.maxD || 900, minD: opt.minD || 0, on: opt.on, w: 0, h: 0, vis: false, d: 0, sx: 0, sy: 0 };
+  if (opt.on) el.addEventListener('click', (e) => { e.stopPropagation(); opt.on(); });
+  labels.push(L); return L;
+}
+const pick = {};
+for (const b of buildings) {
+  if (!b.name || b.name === '穹顶') continue;
+  const top = b.h + (b.roofType === 'gym' ? 4 : 3);
+  const c = V(b.c[0], b.c[1], top);
+  pick[b.id] = () => flyTo(V(b.c[0] + 46, b.c[1] - 62, top + 34), V(b.c[0], b.c[1], b.h * 0.55));
+  addLabel(b.name, c, { on: pick[b.id], minD: 18 });
+}
+addLabel('田径场', V(TR.cx, TR.cy, 2), { place: true, maxD: 700, on: () => goView(5) });
+addLabel('初中部', V(-240, -150, 4), { place: true, maxD: 1500, on: () => goView(8) });
+addLabel('文园路', V(118, 196, 3), { place: true, maxD: 420 });
+addLabel('篮球场', V(188, 175, 2), { place: true, maxD: 420 });
+
+const _v = new THREE.Vector3();
+function updateLabels() {
+  const w = innerWidth, h = innerHeight, placed = [];
+  for (const L of labels) {
+    _v.copy(L.pos).project(camera); L.d = camera.position.distanceTo(L.pos);
+    L.vis = _v.z < 1 && _v.z > -1 && Math.abs(_v.x) < 0.92 && _v.y < 0.86 && _v.y > -0.78 && L.d < L.maxD && L.d > L.minD;
+    L.sx = (_v.x * .5 + .5) * w; L.sy = (-_v.y * .5 + .5) * h;
+    if (!L.w) { const lw = L.el.offsetWidth; if (lw) { L.w = lw; L.h = L.el.offsetHeight; } }
+  }
+  const order = labels.filter((l) => l.vis && l.w).sort((a, b) => a.d - b.d);
+  for (const L of order) {
+    const x0 = L.sx - L.w / 2, y0 = L.sy - L.h - 12, box = { x0, y0, x1: x0 + L.w, y1: y0 + L.h };
+    let hit = false;
+    for (const p of placed) if (box.x0 < p.x1 + 8 && box.x1 > p.x0 - 8 && box.y0 < p.y1 + 4 && box.y1 > p.y0 - 4) { hit = true; break; }
+    if (hit) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; continue; }
+    placed.push(box);
+    L.el.style.opacity = 1; L.el.style.pointerEvents = 'auto';
+    L.el.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px) scale(${clamp(1.12 - L.d / 1500, 0.84, 1.06).toFixed(3)})`;
+    L.el.style.zIndex = String(2000 - Math.round(L.d));
+  }
+  for (const L of labels) if (!L.vis) { L.el.style.opacity = 0; L.el.style.pointerEvents = 'none'; }
+}
+
+// ------------------------------------------------------------------ 相机控制（自写）
+const cam = { pos: new THREE.Vector3(60, 360, 470), yaw: 0, pitch: -0.7, vel: new THREE.Vector3() };
+const keys = new Set();
+let fly = null, tour = null;
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+function lookAtAngles(pos, look) { const d = new THREE.Vector3().subVectors(look, pos); return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) }; }
+function flyTo(pos, look, dur = 1.8, keepTour = false) {
+  if (!keepTour) stopTour();
+  const a = lookAtAngles(pos, look); let dy = a.yaw - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  fly = { t: 0, dur, p0: cam.pos.clone(), p1: pos.clone(), y0: cam.yaw, y1: cam.yaw + dy, r0: cam.pitch, r1: a.pitch };
+}
+function look(dx, dy) { cam.yaw += dx * 0.0032; cam.pitch = clamp(cam.pitch + dy * 0.0032, -1.5, 1.5); }
+function pan(dx, dy) { const k = (cam.pos.y + 25) * 0.0018; cam.pos.addScaledVector(right, -dx * k).addScaledVector(up, dy * k); }
+function dolly(a) { cam.pos.addScaledVector(fwd, a); }
+function clampCam() { cam.pos.x = clamp(cam.pos.x, -1100, 1100); cam.pos.z = clamp(cam.pos.z, -1100, 1100); cam.pos.y = clamp(cam.pos.y, 2, 900); }
+function syncBasis() { camera.position.copy(cam.pos); camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); fwd.set(0, 0, -1).transformDirection(camera.matrixWorld); right.set(1, 0, 0).transformDirection(camera.matrixWorld); up.set(0, 1, 0).transformDirection(camera.matrixWorld); }
+
+const pointers = new Map(); let pinch = null;
+const pinchState = () => { const [a, b] = [...pointers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  stopTour(); fly = null; canvas.classList.add('drag'); hideHint();
+  if (pointers.size === 2) pinch = pinchState();
+});
+canvas.addEventListener('pointermove', (e) => {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 1) { if (e.pointerType === 'mouse' && (e.buttons & 2 || e.buttons & 4 || e.shiftKey)) pan(dx, dy); else look(dx, dy); }
+  else if (pointers.size === 2 && pinch) { const s = pinchState(); dolly((s.d - pinch.d) * (cam.pos.y + 25) * 0.004); pan(s.x - pinch.x, s.y - pinch.y); pinch = s; }
+});
+const pointerEnd = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) canvas.classList.remove('drag'); };
+canvas.addEventListener('pointerup', pointerEnd); canvas.addEventListener('pointercancel', pointerEnd);
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); stopTour(); fly = null; hideHint(); const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1; dolly(-e.deltaY * unit * 0.0016 * (cam.pos.y + 30)); }, { passive: false });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('dblclick', (e) => {
+  const r = canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, camera);
+  const hit = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) return;
+  const flat = new THREE.Vector3(fwd.x, 0, fwd.z).normalize(), target = hit.clone(); target.y = 4;
+  flyTo(target.clone().addScaledVector(flat, -70).add(new THREE.Vector3(0, 46, 0)), target, 1.5);
+});
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.altKey) return;
+  const k = e.code;
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyC'].includes(k)) { keys.add(k); if (k !== 'ShiftLeft' && k !== 'ShiftRight') { stopTour(); fly = null; hideHint(); } if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault(); }
+  if (k === 'Escape') { $('#help').hidden = true; stopTour(); }
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => { keys.clear(); pointers.clear(); });
+
+function tickCamera(dt) {
+  syncBasis();
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt / fly.dur); const k = ease(fly.t);
+    cam.pos.lerpVectors(fly.p0, fly.p1, k); cam.yaw = lerp(fly.y0, fly.y1, k); cam.pitch = lerp(fly.r0, fly.r1, k);
+    if (fly.t >= 1) fly = null;
+    cam.vel.set(0, 0, 0);
+  } else if (tour) {
+    tour.t = (tour.t + dt / tour.dur) % 1;
+    const p = tour.pc.getPointAt(tour.t), l = tour.lc.getPointAt(tour.t);
+    cam.pos.copy(p); const a = lookAtAngles(p, l); cam.yaw = a.yaw; cam.pitch = a.pitch; cam.vel.set(0, 0, 0);
+  } else {
+    const sp = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 130 : 48) * (0.6 + cam.pos.y / 160);
+    const want = new THREE.Vector3();
+    if (keys.has('KeyW') || keys.has('ArrowUp')) want.add(fwd);
+    if (keys.has('KeyS') || keys.has('ArrowDown')) want.sub(fwd);
+    if (keys.has('KeyD')) want.add(right);
+    if (keys.has('KeyA')) want.sub(right);
+    if (keys.has('KeyE') || keys.has('Space')) want.y += 1;
+    if (keys.has('KeyQ') || keys.has('KeyC')) want.y -= 1;
+    if (want.lengthSq() > 0) want.normalize().multiplyScalar(sp);
+    cam.vel.lerp(want, 1 - Math.exp(-dt * 7));
+    if (cam.vel.lengthSq() > 0.0004) cam.pos.addScaledVector(cam.vel, dt);
+    if (keys.has('ArrowLeft')) cam.yaw += dt * 1.2;
+    if (keys.has('ArrowRight')) cam.yaw -= dt * 1.2;
+  }
+  clampCam(); syncBasis();
+}
+
+// ------------------------------------------------------------------ 预设视点 / 自动漫游
+const VIEWS = [
+  { n: '鸟瞰', p: [60, -470, 360], l: [10, 20, 0] },
+  { n: '校门', p: [52, 178, 34], l: [26, 120, 8] },
+  { n: '教学区', p: [108, 52, 46], l: [55, 96, 10] },
+  { n: '图书馆', p: [18, 72, 42], l: [20, 10, 8] },
+  { n: '景行楼', p: [34, 44, 38], l: [-14, 92, 14] },
+  { n: '田径场', p: [132, -78, 48], l: [132, 30, 0] },
+  { n: '体育馆', p: [150, -62, 40], l: [198, 25, 10] },
+  { n: '公寓', p: [-10, 6, 72], l: [-65, 52, 24] },
+  { n: '初中部', p: [-150, -70, 90], l: [-225, -150, 0] },
+];
+const TOUR = [
+  [330, 300, 170, 60, 60, 0], [150, 120, 80, 132, 10, 0], [150, 40, 46, 200, 25, 10], [104, 50, 44, 55, 96, 10],
+  [30, 76, 42, 18, 10, 8], [34, 42, 40, -14, 92, 14], [-6, 8, 70, -65, 52, 24], [-140, -60, 90, -230, -150, 0],
+  [-120, -330, 190, 0, 0, 0], [150, -330, 210, 80, 20, 0],
+];
+const PORTRAIT_BIRD = { p: [-470, -210, 520], l: [10, 10, 0] };
+function viewPose(i) { return (i === 0 && innerWidth < innerHeight) ? PORTRAIT_BIRD : VIEWS[i]; }
+function goView(i) { const v = viewPose(i); markView(i); flyTo(V(v.p[0], v.p[1], v.p[2]), V(v.l[0], v.l[1], v.l[2])); }
+function markView(i) { document.querySelectorAll('#views button').forEach((b, j) => b.classList.toggle('on', j === i)); }
+VIEWS.forEach((v, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = v.n; b.addEventListener('click', () => goView(i)); $('#views').appendChild(b); });
+function startTour() {
+  fly = null; const pc = new THREE.CatmullRomCurve3(TOUR.map((t) => V(t[0], t[1], t[2])), true, 'centripetal');
+  const lc = new THREE.CatmullRomCurve3(TOUR.map((t) => V(t[3], t[4], t[5])), true, 'centripetal');
+  tour = { t: 0, dur: 96, pc, lc }; markView(-1); $('#btnTour').classList.add('on'); $('#btnTour').textContent = '停止';
+  // 先平滑飞到漫游起点，再沿路径前进，避免画面跳变
+  const p = pc.getPointAt(0), l = lc.getPointAt(0);
+  if (cam.pos.distanceTo(p) > 2) flyTo(p, l, 1.6, true);
+}
+function stopTour() { if (!tour) return; tour = null; $('#btnTour').classList.remove('on'); $('#btnTour').textContent = '漫游'; }
+$('#btnTour').addEventListener('click', () => (tour ? stopTour() : startTour()));
+$('#btnLabel').addEventListener('click', (e) => { const off = $('#labels').classList.toggle('off'); e.currentTarget.classList.toggle('on', !off); });
+$('#btnTime').addEventListener('click', () => setTime((timeIdx + 1) % TIMES.length));
+$('#btnHelp').addEventListener('click', () => { $('#help').hidden = false; });
+$('#btnClose').addEventListener('click', () => { $('#help').hidden = true; });
+$('#help').addEventListener('click', (e) => { if (e.target === $('#help')) $('#help').hidden = true; });
+$('#compass').addEventListener('click', () => goView(0));
+
+let hintTimer = 0;
+function hideHint() { $('#hint').classList.remove('show'); clearTimeout(hintTimer); }
+function showHint() { $('#hint').textContent = isTouch ? '单指旋转 · 双指平移与缩放 · 点下方按钮切换视点' : '左键拖动旋转 · 滚轮前进 · 右键拖动平移 · WASD 移动'; $('#hint').classList.add('show'); hintTimer = setTimeout(hideHint, 7000); }
+
+// ------------------------------------------------------------------ 循环
+function resize() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+if (isTouch) document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+let last = performance.now(), fAcc = 0, fN = 0, qStep = 0, firstFrame = true, shown = false;
+function stepDownQuality() {
+  qStep++;
+  if (qStep === 1 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.5); renderer.setPixelRatio(pixelRatio); resize(); }
+  else if (qStep <= 2 && sun.shadow.mapSize.x > 2048) { sun.shadow.mapSize.set(2048, 2048); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
+  else if (qStep <= 4) { renderer.shadowMap.enabled = false; sun.castShadow = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+  else if (pixelRatio > 0.75) { pixelRatio = 0.75; renderer.setPixelRatio(pixelRatio); resize(); }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (document.hidden) return;
+  tickTime(dt); tickCamera(dt);
+  sky.position.copy(camera.position);
+  renderer.render(scene, camera);
+  updateLabels();
+  $('#compass i').style.transform = `rotate(${(cam.yaw / DEG).toFixed(1)}deg)`;
+  if (firstFrame) { firstFrame = false; if (groundReady) { $('#loading').classList.add('done'); shown = true; showHint(); } }
+  else if (!shown && groundReady) { $('#loading').classList.add('done'); shown = true; showHint(); }
+  fAcc += dt; fN++;
+  if (fN >= 90) { const avg = fAcc / fN; fAcc = 0; fN = 0; if (avg > 0.042 && qStep < 5) stepDownQuality(); }
+}
+{ const v = viewPose(0); cam.pos.copy(V(v.p[0], v.p[1], v.p[2])); const a = lookAtAngles(cam.pos, V(v.l[0], v.l[1], v.l[2])); cam.yaw = a.yaw; cam.pitch = a.pitch; }
+requestAnimationFrame(frame);
+window.__xmyz = { cam, goView, setTime, isFlying: () => !!fly, isTouring: () => !!tour, startTour, stopTour };
+</script>
+</body>
+</html>

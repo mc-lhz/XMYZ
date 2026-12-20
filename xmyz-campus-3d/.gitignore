@@ -1,0 +1,10 @@
+__pycache__/
+tests/shots/
+
+# 原始卫星影像、判读裁剪图与参考照片（第三方素材，不随仓库上传）
+data/arcgis_z19.jpg
+data/preview_*.jpg
+data/ref/
+data/trace/
+data/tilecache/
+data/tiles_test/
