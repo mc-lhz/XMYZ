@@ -1,0 +1,22 @@
+{
+  "stats": {
+    "minecraft:used": {
+      "minecraft:bricks": 18,
+      "minecraft:polished_granite": 1
+    },
+    "minecraft:custom": {
+      "minecraft:sprint_one_cm": 6719,
+      "minecraft:time_since_rest": 132388,
+      "minecraft:walk_one_cm": 101725,
+      "minecraft:total_world_time": 132388,
+      "minecraft:leave_game": 4,
+      "minecraft:fly_one_cm": 401995,
+      "minecraft:crouch_one_cm": 954,
+      "minecraft:sneak_time": 3105,
+      "minecraft:play_time": 132388,
+      "minecraft:jump": 92,
+      "minecraft:time_since_death": 132388
+    }
+  },
+  "DataVersion": 4671
+}
