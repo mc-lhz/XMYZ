@@ -1939,5 +1939,11 @@
     },
     "done": true
   },
+  "minecraft:recipes/food/honey_bottle": {
+    "criteria": {
+      "has_honey_block": "2026-12-20 17:57:44 +0800"
+    },
+    "done": true
+  },
   "DataVersion": 5023
 }
